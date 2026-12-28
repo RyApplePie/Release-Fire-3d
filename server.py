@@ -1,0 +1,254 @@
+"""Release Fire 3D v0.9 - movement-only room relay, Python 3.10+."""
+import argparse
+import asyncio
+import json
+import math
+import os
+import secrets
+import time
+from pathlib import Path
+from aiohttp import web, WSMsgType
+
+PROTOCOL = 1
+MAX_PLAYERS = 8
+MAX_ROOMS = 8
+TICK = 0.05
+MAX_CONNECTIONS = 32
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+MAPS = {
+    "yard": {
+        "bounds": (-29.25, 29.25, -19.25, 19.25, 5.55),
+        "spawns": [(0, 16.5, 0), (2, 14, math.pi), (-2, 14, math.pi),
+                   (0, 12, math.pi), (-2, 16.5, 0), (2, 16.5, 0),
+                   (-2, 11.5, math.pi), (2, 11.5, math.pi)],
+    },
+    "range": {
+        "bounds": (-17.2, 17.2, -39.2, 11.2, 3.1),
+        "spawns": [(0, 7.5, 0), (2, 4.8, math.pi), (-2, 4.8, math.pi),
+                   (0, 2.8, math.pi), (-2, 7.5, 0), (2, 7.5, 0),
+                   (-2, 2.2, math.pi), (2, 2.2, math.pi)],
+    },
+}
+HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.9.html")
+MOVE_NAMES = {"", "jab", "hook", "swing", "poke", "kick", "throw"}
+
+
+def number(v, low, high):
+    if type(v) not in (int, float) or not math.isfinite(v) or not low <= v <= high:
+        raise ValueError("Invalid number")
+    return float(v)
+
+
+def player_name(value):
+    if not isinstance(value, str):
+        raise ValueError("Enter a player name.")
+    name = "".join(ch for ch in value.strip() if ch.isprintable())[:20].strip()
+    if not name:
+        raise ValueError("Enter a player name.")
+    return name
+
+
+def snapshot(room):
+    return [p["state"] for p in room["players"].values()]
+
+
+async def send(ws, payload):
+    if ws.closed:
+        return
+    try:
+        await asyncio.wait_for(ws.send_str(json.dumps(payload, separators=(",", ":"), allow_nan=False)), 1.0)
+    except (asyncio.TimeoutError, ConnectionError, RuntimeError):
+        await ws.close()
+
+
+def make_app(html=HTML):
+    app = web.Application(client_max_size=4096)
+    rooms = {}
+    sockets = set()
+    connection_times = []
+
+    async def index(request):
+        if not html.is_file():
+            return web.Response(status=404, text="Keep Release_Fire_3D_v0.9.html next to server.py.")
+        return web.FileResponse(html, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "SAMEORIGIN"})
+
+    async def health(request):
+        return web.json_response({"game": "Release Fire 3D", "protocol": PROTOCOL, "rooms": len(rooms)})
+
+    def new_code():
+        while True:
+            c = "".join(secrets.choice(ALPHABET) for _ in range(6))
+            if c not in rooms:
+                return c
+
+    async def websocket(request):
+        # Bound public prototype capacity and handshake churn without relying on
+        # untrusted forwarding headers or a database. These are not anti-cheat.
+        now = time.monotonic()
+        connection_times[:] = [stamp for stamp in connection_times if now - stamp < 60]
+        if len(connection_times) >= 100:
+            raise web.HTTPTooManyRequests(text="Host is busy. Try again shortly.")
+        connection_times.append(now)
+        if len(sockets) >= MAX_CONNECTIONS:
+            raise web.HTTPServiceUnavailable(text="Host is full.")
+        # Same-origin hosting is preferred. Standalone file clients have a null origin.
+        origin = request.headers.get("Origin")
+        if origin not in (None, "null", f"http://{request.host}", f"https://{request.host}"):
+            raise web.HTTPForbidden(text="Open the game from the host URL or local HTML file.")
+        ws = web.WebSocketResponse(max_msg_size=4096, heartbeat=15, autoping=True, compress=False, timeout=2)
+        await ws.prepare(request)
+        sockets.add(ws)
+        room = None
+        player = None
+        window = time.monotonic()
+        messages = 0
+        try:
+            # A client must identify its room promptly; no anonymous connections linger.
+            first = await asyncio.wait_for(ws.receive(), 10)
+            if first.type != WSMsgType.TEXT:
+                return ws
+            try:
+                data = json.loads(first.data)
+                if not isinstance(data, dict) or data.get("v") != PROTOCOL:
+                    raise ValueError("Incompatible client version. Use v0.9.")
+                kind = data.get("type")
+                name = player_name(data.get("name"))
+                if kind == "create":
+                    if len(rooms) >= MAX_ROOMS:
+                        raise ValueError("Host has too many rooms.")
+                    mapkey = data.get("map")
+                    if mapkey not in MAPS:
+                        raise ValueError("Unknown map.")
+                    code = new_code()
+                    room = {"code": code, "map": mapkey, "players": {}}
+                    rooms[code] = room
+                elif kind == "join":
+                    code = str(data.get("room", "")).strip().upper()
+                    room = rooms.get(code)
+                    if room is None:
+                        raise ValueError("Room not found. Check the code and server.")
+                else:
+                    raise ValueError("Create or join a room first.")
+                if len(room["players"]) >= MAX_PLAYERS:
+                    raise ValueError("Room is full (8 players).")
+                used = {p["slot"] for p in room["players"].values()}
+                slot = next(i for i in range(MAX_PLAYERS) if i not in used)
+                x, z, yaw = MAPS[room["map"]]["spawns"][slot]
+                ident = secrets.token_hex(6)
+                initial = {"id": ident, "name": name, "x": x, "y": 1.65, "z": z, "yaw": yaw, "pitch": 0,
+                           "weapon": 0, "walk": 0, "aim": 0, "guard": 0, "move": "", "phase": 0, "shots": 0,
+                           "ready": False}
+                player = {"ws": ws, "state": initial, "slot": slot, "seq": -1, "last": time.monotonic()}
+                room["players"][ident] = player
+                await send(ws, {"type": "welcome", "v": PROTOCOL, "room": room["code"], "id": ident,
+                                "map": room["map"], "spawn": [x, 1.65, z, yaw], "players": snapshot(room)})
+            except (ValueError, TypeError, KeyError, StopIteration, RecursionError) as exc:
+                await send(ws, {"type": "error", "message": str(exc)[:160]})
+                return ws
+
+            async for msg in ws:
+                if msg.type != WSMsgType.TEXT:
+                    if msg.type in (WSMsgType.ERROR, WSMsgType.CLOSE, WSMsgType.CLOSED):
+                        break
+                    continue
+                now = time.monotonic()
+                if now - window >= 1:
+                    window, messages = now, 0
+                messages += 1
+                if messages > 75:
+                    await ws.close(code=1008, message=b"Message rate exceeded")
+                    break
+                try:
+                    d = json.loads(msg.data)
+                    if not isinstance(d, dict):
+                        continue
+                    if d.get("type") == "ping":
+                        stamp = number(d.get("stamp"), 0, 10**15)
+                        await send(ws, {"type": "pong", "stamp": stamp})
+                        continue
+                    if d.get("type") != "state":
+                        continue
+                    seq = d.get("seq")
+                    if type(seq) is not int or not player["seq"] < seq <= 2**53-1:
+                        continue
+                    xmin, xmax, zmin, zmax, ymax = MAPS[room["map"]]["bounds"]
+                    x = number(d.get("x"), xmin, xmax)
+                    y = number(d.get("y"), 1.55, ymax)
+                    z = number(d.get("z"), zmin, zmax)
+                    yaw = number(d.get("yaw"), -math.pi*2, math.pi*2)
+                    pitch = number(d.get("pitch"), -1.45, 1.45)
+                    weapon = d.get("weapon")
+                    if type(weapon) is not int or not 0 <= weapon <= 6:
+                        continue
+                    walk = number(d.get("walk"), 0, 1)
+                    aim = number(d.get("aim"), 0, 1)
+                    guard = number(d.get("guard"), 0, 1)
+                    phase = number(d.get("phase"), 0, 1)
+                    move = d.get("move", "")
+                    if move not in MOVE_NAMES:
+                        continue
+                    shots = d.get("shots")
+                    if type(shots) is not int or not 0 <= shots <= 2**53-1:
+                        continue
+                    if type(d.get("ready")) is not bool:
+                        continue
+                    # Room membership, identity, map, and spawn are server-owned.
+                    # Movement is intentionally client-predicted/validated, not anti-cheat authoritative yet.
+                    old = player["state"]
+                    elapsed = min(1.5, max(0.05, now - player["last"]))
+                    if math.hypot(x-old["x"], z-old["z"]) > 9.0*elapsed + 0.85:
+                        continue
+                    player["seq"] = seq
+                    player["last"] = now
+                    old.update(x=x, y=y, z=z, yaw=yaw, pitch=pitch, weapon=weapon, walk=walk, aim=aim,
+                               guard=guard, move=move, phase=phase, shots=shots, ready=d["ready"])
+                except (ValueError, TypeError, OverflowError, RecursionError):
+                    continue
+        except (asyncio.TimeoutError, ConnectionError):
+            pass
+        finally:
+            if room is not None and player is not None:
+                room["players"].pop(player["state"]["id"], None)
+            if room is not None and not room["players"]:
+                rooms.pop(room["code"], None)
+            sockets.discard(ws)
+            await ws.close()
+        return ws
+
+    async def broadcast():
+        while True:
+            await asyncio.sleep(TICK)
+            tasks = []
+            for room in list(rooms.values()):
+                players = snapshot(room)
+                payload = {"type": "snapshot", "players": players}
+                for p in list(room["players"].values()):
+                    tasks.append(send(p["ws"], payload))
+            if tasks:
+                await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def lifecycle(app):
+        task = asyncio.create_task(broadcast())
+        yield
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await asyncio.gather(*(ws.close(code=1001, message=b"Server shutting down") for ws in list(sockets)), return_exceptions=True)
+
+    app.router.add_get("/", index)
+    app.router.add_get("/Release_Fire_3D_v0.9.html", index)
+    app.router.add_get("/health", health)
+    app.router.add_get("/ws", websocket)
+    app.cleanup_ctx.append(lifecycle)
+    return app
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.9 private movement test rooms.")
+    parser.add_argument("--host", default="0.0.0.0", help="Use 127.0.0.1 for this computer only.")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8765")))
+    args = parser.parse_args()
+    if not HTML.is_file():
+        parser.error(f"Keep {HTML.name} next to server.py.")
+    print(f"Listening on {args.host}:{args.port}. Share the hosted game URL and room code.")
+    print("Private-room movement prototype. No accounts, remote combat, public matchmaking, or authoritative anti-cheat.")
+    web.run_app(make_app(), host=args.host, port=args.port, print=None)
