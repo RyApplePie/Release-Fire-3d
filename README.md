@@ -121,3 +121,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Outgoing weapon lowers before the incoming weapon raises, with directional mouse-look sway, subtle breathing, sprint lowering and landing movement. Minigun barrels accelerate and coast down visually.
 - Short-lived ejected cases and scaled muzzle flashes. Animation is cosmetic: original fire rates, damage, aim, ammo/reload duration, movement rules, grenade release and network protocol 9 remain unchanged. Sniper bolt movement is visible while unscoped.
 - Run `node weapon_animation_test.cjs` for viewmodel and gameplay timing checks, plus `node heavy_weapons_test.cjs` and the usual multiplayer tests.
+
+## v0.26 First-person melee animation overhaul
+- Alternating jabs snap out and recover; hooks wind up to the side, sweep through contact and follow through across the body, with a supporting off-hand pose.
+- The shovel has distinct heavy swing and long thrust keyframes, two connected hands, a sliding support grip and a broadside blocking stance.
+- Kicks lift the knee, extend the boot and retract the leg; both fists and shovel shift out of the way. Guarded hits visibly recoil and settle. Arm joints bend with the hands and include subtle look sway, movement, landing and holster motion.
+- All animation contacts use the original melee hit fractions; damage, reach, duration, cooldown, block strength, knockback and protocol 9 are unchanged. The new animations are first-person only.
+- Run `node melee_animation_test.cjs` to check strike frames, animated poses, blocking and reset behavior; `node weapon_animation_test.cjs` for the previous weapon animations.
