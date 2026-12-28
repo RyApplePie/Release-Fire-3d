@@ -1,4 +1,4 @@
-"""Release Fire 3D v0.9 - movement-only room relay, Python 3.10+."""
+"""Release Fire 3D v0.10 - movement-only room relay, Python 3.10+."""
 import argparse
 import asyncio
 import json
@@ -12,7 +12,8 @@ from aiohttp import web, WSMsgType
 PROTOCOL = 1
 MAX_PLAYERS = 8
 MAX_ROOMS = 8
-TICK = 0.05
+TICK = 1 / 30
+VERSION = "0.10"
 MAX_CONNECTIONS = 32
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 MAPS = {
@@ -29,7 +30,7 @@ MAPS = {
                    (-2, 2.2, math.pi), (2, 2.2, math.pi)],
     },
 }
-HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.9.html")
+HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.10.html")
 MOVE_NAMES = {"", "jab", "hook", "swing", "poke", "kick", "throw"}
 
 
@@ -52,13 +53,33 @@ def snapshot(room):
     return [p["state"] for p in room["players"].values()]
 
 
-async def send(ws, payload):
+def server_time():
+    return round(time.monotonic() * 1000, 3)
+
+
+def encode(payload):
+    return json.dumps(payload, separators=(",", ":"), allow_nan=False)
+
+
+async def send_encoded(ws, payload):
     if ws.closed:
         return
     try:
-        await asyncio.wait_for(ws.send_str(json.dumps(payload, separators=(",", ":"), allow_nan=False)), 1.0)
+        await asyncio.wait_for(ws.send_str(payload), 1.0)
     except (asyncio.TimeoutError, ConnectionError, RuntimeError):
         await ws.close()
+
+
+
+async def send(ws, payload):
+    await send_encoded(ws, encode(payload))
+
+
+async def snapshot_writer(ws, queue):
+    # Each socket has its own bounded mailbox. A slow recipient cannot stall
+    # the room tick or build an unbounded queue of outdated snapshots.
+    while not ws.closed:
+        await send_encoded(ws, await queue.get())
 
 
 def make_app(html=HTML):
@@ -69,11 +90,11 @@ def make_app(html=HTML):
 
     async def index(request):
         if not html.is_file():
-            return web.Response(status=404, text="Keep Release_Fire_3D_v0.9.html next to server.py.")
+            return web.Response(status=404, text="Keep Release_Fire_3D_v0.10.html next to server.py.")
         return web.FileResponse(html, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "SAMEORIGIN"})
 
     async def health(request):
-        return web.json_response({"game": "Release Fire 3D", "protocol": PROTOCOL, "rooms": len(rooms)})
+        return web.json_response({"game": "Release Fire 3D", "protocol": PROTOCOL, "version": VERSION, "tick_hz": 30, "rooms": len(rooms)})
 
     def new_code():
         while True:
@@ -100,6 +121,7 @@ def make_app(html=HTML):
         sockets.add(ws)
         room = None
         player = None
+        writer = None
         window = time.monotonic()
         messages = 0
         try:
@@ -110,7 +132,7 @@ def make_app(html=HTML):
             try:
                 data = json.loads(first.data)
                 if not isinstance(data, dict) or data.get("v") != PROTOCOL:
-                    raise ValueError("Incompatible client version. Use v0.9.")
+                    raise ValueError("Incompatible client version. Use v0.10.")
                 kind = data.get("type")
                 name = player_name(data.get("name"))
                 if kind == "create":
@@ -137,11 +159,12 @@ def make_app(html=HTML):
                 ident = secrets.token_hex(6)
                 initial = {"id": ident, "name": name, "x": x, "y": 1.65, "z": z, "yaw": yaw, "pitch": 0,
                            "weapon": 0, "walk": 0, "aim": 0, "guard": 0, "move": "", "phase": 0, "shots": 0,
-                           "ready": False}
-                player = {"ws": ws, "state": initial, "slot": slot, "seq": -1, "last": time.monotonic()}
+                           "ready": False, "t": server_time()}
+                player = {"ws": ws, "state": initial, "slot": slot, "seq": -1, "last": time.monotonic(), "outbox": asyncio.Queue(maxsize=1)}
                 room["players"][ident] = player
                 await send(ws, {"type": "welcome", "v": PROTOCOL, "room": room["code"], "id": ident,
-                                "map": room["map"], "spawn": [x, 1.65, z, yaw], "players": snapshot(room)})
+                                "map": room["map"], "spawn": [x, 1.65, z, yaw], "players": snapshot(room), "t": server_time()})
+                writer = asyncio.create_task(snapshot_writer(ws, player["outbox"]))
             except (ValueError, TypeError, KeyError, StopIteration, RecursionError) as exc:
                 await send(ws, {"type": "error", "message": str(exc)[:160]})
                 return ws
@@ -201,7 +224,7 @@ def make_app(html=HTML):
                     player["seq"] = seq
                     player["last"] = now
                     old.update(x=x, y=y, z=z, yaw=yaw, pitch=pitch, weapon=weapon, walk=walk, aim=aim,
-                               guard=guard, move=move, phase=phase, shots=shots, ready=d["ready"])
+                               guard=guard, move=move, phase=phase, shots=shots, ready=d["ready"], t=server_time())
                 except (ValueError, TypeError, OverflowError, RecursionError):
                     continue
         except (asyncio.TimeoutError, ConnectionError):
@@ -212,20 +235,29 @@ def make_app(html=HTML):
             if room is not None and not room["players"]:
                 rooms.pop(room["code"], None)
             sockets.discard(ws)
+            if writer is not None:
+                writer.cancel()
+                await asyncio.gather(writer, return_exceptions=True)
             await ws.close()
         return ws
 
     async def broadcast():
+        loop = asyncio.get_running_loop()
+        deadline = loop.time()
         while True:
-            await asyncio.sleep(TICK)
-            tasks = []
+            deadline += TICK
+            await asyncio.sleep(max(0, deadline - loop.time()))
+            if loop.time() - deadline > TICK:
+                deadline = loop.time()  # skip missed ticks, don't send a burst
+            stamp = server_time()
             for room in list(rooms.values()):
                 players = snapshot(room)
-                payload = {"type": "snapshot", "players": players}
+                payload = encode({"type": "snapshot", "t": stamp, "players": players})
                 for p in list(room["players"].values()):
-                    tasks.append(send(p["ws"], payload))
-            if tasks:
-                await asyncio.gather(*tasks, return_exceptions=True)
+                    queue = p["outbox"]
+                    if queue.full():
+                        queue.get_nowait()  # retain only the most recent snapshot
+                    queue.put_nowait(payload)
 
     async def lifecycle(app):
         task = asyncio.create_task(broadcast())
@@ -235,7 +267,8 @@ def make_app(html=HTML):
         await asyncio.gather(*(ws.close(code=1001, message=b"Server shutting down") for ws in list(sockets)), return_exceptions=True)
 
     app.router.add_get("/", index)
-    app.router.add_get("/Release_Fire_3D_v0.9.html", index)
+    app.router.add_get("/Release_Fire_3D_v0.10.html", index)
+    app.router.add_get("/Release_Fire_3D_v0.9.html", index) # old bookmark
     app.router.add_get("/health", health)
     app.router.add_get("/ws", websocket)
     app.cleanup_ctx.append(lifecycle)
@@ -243,7 +276,7 @@ def make_app(html=HTML):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.9 private movement test rooms.")
+    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.10 private movement test rooms.")
     parser.add_argument("--host", default="0.0.0.0", help="Use 127.0.0.1 for this computer only.")
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8765")))
     args = parser.parse_args()

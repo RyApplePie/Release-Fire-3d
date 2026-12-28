@@ -1,7 +1,7 @@
 # Release-Fire-3d
 yet another AI game, this time a shooter
 
-# Release Fire 3D — v0.9 online movement test
+# Release Fire 3D — v0.10 online movement test
 
 This prototype serves the existing standalone HTML game and a small aiohttp WebSocket relay from a single process.
 
@@ -16,3 +16,11 @@ This prototype serves the existing standalone HTML game and a small aiohttp WebS
 Open the HTTPS service link, select Multiplayer, and create a room. Share the link and six-character room code with a friend. Remote-player combat is not synchronized yet. This is a private-room testing prototype, not a production competitive shooter or authenticated service. The bundled HTML also works as an offline game.
 
 Local testing: `python -m pip install -r requirements.txt`, then `python server.py` and open `http://localhost:8765`.
+
+## v0.10 movement smoothing
+- 40 Hz client state transmission, 30 Hz room snapshots.
+- Timestamped interpolation with a 52–140 ms adaptive client buffer and up to 45 ms capped extrapolation.
+- One latest-only snapshot queue per socket; slow clients do not block other recipients.
+- Multiplayer HUD reports measured ping and frame rate.
+
+To run the regression checks with a development host on port 18765: `python server.py --host 127.0.0.1 --port 18765`, then in a separate shell run `node network_test.cjs`, `node smoothing_test.cjs`, and `python server_test.py`. Node 22+ required for native WebSocket.
