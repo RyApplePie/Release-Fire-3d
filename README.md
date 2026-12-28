@@ -135,3 +135,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Rapid Fire doubles projectiles per shot without consuming extra ammo and halves reload duration for 15 seconds. Speed Boost doubles movement for 15 seconds. Both refresh rather than stack.
 - Shield has 50 HP and absorbs the whole incoming attack, including the hit that breaks it. Laser Cannon is a one-use pickup: press L or 5 (LASER on touch) to charge for 1.5 seconds. A ground warning shows the 3.6 m beam path, then the laser crosses the map through cover, gibbing unshielded targets. A shield absorbs the beam and is consumed. Spawn immunity remains intact.
 - Online pickup ownership, shield damage and laser timing/hits are server-controlled. Offline bots don't collect power-ups yet. Client/server protocol 10; refresh all browsers.
+
+## v0.28 Physical hit reactions
+
+- Adds regional spring-driven reactions on living practice targets, bots and remote players. Impacts travel through nearby joints, with distinct head, torso, arm and leg responses. Damage strength and attack type scale the reaction; sustained fire is bounded and the pose naturally settles.
+- A lightweight constraint pass preserves animated bone lengths as much as possible; weapon position follows the grip. Rendered character hitboxes use the same reacted pose. First-person viewmodel receives a small directional flinch without changing camera aim or movement input.
+- Multiplayer uses existing server-confirmed damage events, including actual limb groups. No extra movement packets, no effect from shields or spawn-protected hits, and reactions clear on respawn. Existing lethal ragdoll and gib behaviour stays intact. Protocol 10 unchanged.
+- This is a hybrid visual/pose system, not full active ragdolls: no new knockdowns, movement forces, stamina or damage rules.
