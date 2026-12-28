@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.18.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.19.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -33,12 +33,16 @@ run("scopeState.localStart=performance.now()-3100;heavyWeaponHUD()");
 assert(run("scopeCharge()===1"));assert(c.elem('scopeChargeLabel').textContent.includes('FULL'));
 run("aimHeld=false;syncScope();aimHeld=true;syncScope()");
 assert(run("scopeCharge()<.1"),"unscoping resets charge");
-run("scopeState.localStart=performance.now()-3100;const t=targets[0];const q=mix(t.nodes[0],t.nodes[1],.5),d=sub(q,eye());player.yaw=Math.atan2(d[0],-d[2]);player.pitch=Math.atan2(d[1],Math.hypot(d[0],d[2]));const originalRandom=Math.random;Math.random=()=>.5;fire();Math.random=originalRandom;");
-assert(run("t.dead&&inventory[SNIPER].ammo===4&&scopeCharge()<.1"),"actual scoped sniper shot kills and clears charge");
-run("aimHeld=false;syncScope();render();pause();chooseWeapon(MINIGUN);play();swapping=cooldown=0;player.pitch=.9;fireHeld=true;attackLock=false;const initialShots=totalShots;for(let i=0;i<60;i++)update(1/120);const firstShots=totalShots-initialShots;for(let i=0;i<240;i++)update(1/120);const spunShots=totalShots;for(let i=0;i<60;i++)update(1/120);const lastShots=totalShots-spunShots;");
-const rates=run("({firstShots,lastShots,miniSpool,rate:miniRate(),rounds:inventory[MINIGUN].ammo})");
+run("scopeState.localStart=performance.now()-3100;const t=targets[0];const q=t.nodes[3],d=sub(q,eye());player.yaw=Math.atan2(d[0],-d[2]);player.pitch=Math.atan2(d[1],Math.hypot(d[0],d[2]));const originalRandom=Math.random;Math.random=()=>.5;fire();Math.random=originalRandom;");
+assert(run("t.dead&&inventory[SNIPER].ammo===4&&scopeCharge()<.1"),"actual scoped sniper headshot kills and clears charge");
+assert(run("resolveShot(t,[{seg:0,pellets:1,damage:55}],null,SNIPER,1).total===80&&!resolveShot(t,[{seg:0,pellets:1,damage:55}],null,SNIPER,1).charged"));
+assert(run("resolveShot(t,[{seg:14,pellets:1,damage:46.75}],null,SNIPER,1).total===68"));
+assert(run("resolveShot(t,[{seg:2,pellets:1,damage:85.25}],null,SNIPER,.999).total<100"));
+run("aimHeld=false;syncScope();render();pause();chooseWeapon(MINIGUN);play();swapping=cooldown=0;player.pitch=.9;fireHeld=true;attackLock=false;const initialShots=totalShots;const initialSpread=miniSpread();for(let i=0;i<60;i++)update(1/120);const firstShots=totalShots-initialShots;const midSpread=miniSpread();for(let i=0;i<180;i++)update(1/120);const preFull=miniSpool;for(let i=0;i<60;i++)update(1/120);const spunShots=totalShots;for(let i=0;i<60;i++)update(1/120);const lastShots=totalShots-spunShots;");
+const rates=run("({firstShots,lastShots,miniSpool,rate:miniRate(),rounds:inventory[MINIGUN].ammo,initialSpread,midSpread,finalSpread:miniSpread(),preFull})");
 console.log(rates);
 assert(rates.firstShots>=3&&rates.firstShots<=7&&rates.lastShots>=11&&rates.rate===24,"minigun ramps to 24 rounds per second");
+assert(rates.initialSpread>rates.midSpread&&rates.midSpread>rates.finalSpread&&Math.abs(rates.finalSpread-.055)<.0001&&rates.preFull<1,"accuracy improves throughout slower ramp");
 run("fireHeld=false;update(1/120)"); // removed below
 
 assert(run("miniSpool===0&&!canAim()&&weapons[MINIGUN].spread>weapons[1].spread&&weapons[MINIGUN].damage<weapons[3].damage"));

@@ -67,9 +67,21 @@ assert 0<b['combat']['hp']<45 and partial['charge']==.5
 assert a['combat']['scope_start']==11.5
 room,a,b=setup(62);a['state']['weapon']=7
 set_scope(a,{'seq':1,'life':1,'active':True},10)
-full=shot(room,a,b,7,14,13)
+full=shot(room,a,b,7,2,13)
 assert full['hits'][0]['charged'] and b['combat']['hp']==0 and a['combat']['kills']==1
 assert full['scopeStarted']==13000
+# Every other segment survives a full-charge hit at full health, including neck.
+for seg in range(15):
+    if seg==2:continue
+    room,a,b=setup(60);a['state']['weapon']=7
+    set_scope(a,{'seq':1,'life':1,'active':True},10)
+    hit=shot(room,a,b,7,seg,13)['hits'][0]
+    assert not hit['charged'] and not hit['killed'] and b['combat']['hp']==(20 if seg==0 else 32),(seg,hit)
+# Not-quite-full head charge is not an instant kill.
+room,a,b=setup(60);a['state']['weapon']=7
+set_scope(a,{'seq':1,'life':1,'active':True},10)
+assert shot(room,a,b,7,2,12.999)['hits'][0]['body']['hp']>0
+
 room,a,b=setup(40);a['state']['weapon']=7
 set_scope(a,{'seq':1,'life':1,'active':True},10)
 set_scope(a,{'seq':2,'life':1,'active':False},12.9)
@@ -88,7 +100,7 @@ now=10;accepted=0
 while now<13:
  e=shot(room,a,b,8,0,now)
  accepted+=e is not None
- now+=1/(8+16*min(1,(now-10)/1.8))+.002
+ now+=1/(8+16*min(1,(now-10)/MINIGUN_RAMP))+.002
 assert accepted>=45,accepted
 room,a,b=setup();a['state']['weapon']=8
 accepted=sum(shot(room,a,b,8,0,10+i*.001) is not None for i in range(100))

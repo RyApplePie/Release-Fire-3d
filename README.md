@@ -77,3 +77,8 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Distinct first-person/remote models, scope reticle, charge meter, spin rate meter, and touch aim control. Original procedural weapon sounds added.
 - Protocol 5 enables the new weapon IDs and reliable scope-state messages. Same movement tick rate, WebRTC direct routing, and combat model as before. All clients must refresh.
 - Tests: `node heavy_weapons_test.cjs`, `python combat_rules_test.py`, and with the local host running `node heavy_multiplayer_test.cjs` (actual WebSocket room using simulated browser clients).
+
+## v0.19 heavy weapon balance
+- Fully charged sniper damage now depends on hit location: 100 on the head, 80 on the torso and 68 on other segments. Partial charge interpolates to those limits; only a fully charged headshot can eliminate a full-health opponent in one hit. Scope duration is still three seconds.
+- Minigun ramps to the same 24 rounds/sec in 2.2 seconds instead of 1.8. Base spread decreases linearly from .145 to .055 as spin increases, and the crosshair follows the tighter spread. The original movement penalty and damage are unchanged.
+- Client and server share the new damage and ramp rules. Protocol 6 requires all connected clients to refresh.

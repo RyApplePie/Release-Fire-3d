@@ -8,7 +8,7 @@ REGIONS = ("head", "torso", "leftArm", "rightArm", "leftLeg", "rightLeg")
 SEG_REGION = (1,0,0,2,3,2,3,2,3,4,5,4,5,4,5)
 GUNS = {0:(14,1,32,.095),1:(7,10,75,.79),2:(12,1,28,.24),3:(9,1,25,.073),7:(55,1,88,1.25),8:(5,1,8,.125)}
 SNIPER_CHARGE=3.0
-MINIGUN_RAMP=1.8
+MINIGUN_RAMP=2.2
 MELEE = {"jab":(14,1.25,.37), "hook":(25,1.55,.69), "swing":(31,2,.85), "poke":(19,2.65,.54), "kick":(12,1.72,.69)}
 RESPAWN_SECONDS = 3
 SPAWN_PROTECTION = 3
@@ -158,8 +158,12 @@ def resolve(room,p,d,now=None):
         total=sum(g["damage"] for g in gs)
         if total<=0:continue
         allowed=max(100,total) if close else min(total,cap)
+        charged_head=kind=="gun" and weapon==7 and charge>=1 and any(g["seg"]==2 for g in gs)
         if kind=="gun" and weapon==7:
-            allowed=100 if charge>=1 else min(99.9,allowed+(100-allowed)*charge)
+            # Full charge: head 100, torso 80, other parts 68. Only an
+            # actually fully charged headshot can eliminate a full-health target.
+            ceiling=100 if any(g["seg"]==2 for g in gs) else 80 if any(g["seg"]==0 for g in gs) else 68
+            allowed=100 if charged_head else min(99.9,allowed+(ceiling-allowed)*charge)
         scale=allowed/total
         if guarded:scale*=.12 if ts["weapon"]==5 else .20
         for g in gs:
@@ -178,6 +182,6 @@ def resolve(room,p,d,now=None):
         if killed:
             tc["hp"]=0.;tc["deaths"]+=1;tc["dead_until"]=now+RESPAWN_SECONDS
             if t is not p:c["kills"]+=1
-        results.append({"id":ts["id"],"body":public(t),"groups":gs,"guarded":guarded,"killed":killed,"close":close,"charged":weapon==7 and charge>=1})
+        results.append({"id":ts["id"],"body":public(t),"groups":gs,"guarded":guarded,"killed":killed,"close":close,"charged":charged_head})
     return {"type":"attack","kind":kind,"attacker":s["id"],"weapon":weapon,"move":move,"origin":origin,"dir":direction,
             "gid":d.get("gid") if blast else None,"charge":charge,"scopeStarted":scope_started,"scopeSeq":c["scope_seq"],"life":c["life"],"hits":results,"protected":protected,"score":public(p)}

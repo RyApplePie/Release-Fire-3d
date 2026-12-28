@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.18.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.19.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -39,9 +39,13 @@ function client(name,map='yard'){
   await until(()=>a.run("scopeState.serverStart!==null"),"new scope acknowledged");
   assert(a.run("scopeCharge()<.2"));
   await until(()=>a.run("scopeCharge()===1")&&b.run("protectionLeft()===0"),"full charge and unprotected opponent");
-  a.run("tickPeers(1/60);const opp=pvpTargets()[0];const q=mix(opp.nodes[0],opp.nodes[1],.5),d=sub(q,eye());player.yaw=Math.atan2(d[0],-d[2]);player.pitch=Math.atan2(d[1],Math.hypot(d[0],d[2]));const originalRandom=Math.random;Math.random=()=>.5;fire();Math.random=originalRandom;");
-  await until(()=>b.run("player.body.hp===0")&&a.run("pvp.kills===1"),"actual fully charged shot across range");
+  a.run("tickPeers(1/60);const opp=pvpTargets()[0];const q=mix(opp.nodes[0],opp.nodes[1],.10),d=sub(q,eye());player.yaw=Math.atan2(d[0],-d[2]);player.pitch=Math.atan2(d[1],Math.hypot(d[0],d[2]));const originalRandom=Math.random;Math.random=()=>.5;fire();Math.random=originalRandom;");
+  await until(()=>b.run("player.body.hp===20")&&a.run("pvp.kills===0"),"fully charged torso shot is not lethal");
   assert(a.run("scopeCharge()<.25&&inventory[SNIPER].ammo===4"));
+  await until(()=>a.run("scopeCharge()===1"),"recharged sniper");
+  a.run("tickPeers(1/60);const head=opp.nodes[3],hd=sub(head,eye());player.yaw=Math.atan2(hd[0],-hd[2]);player.pitch=Math.atan2(hd[1],Math.hypot(hd[0],hd[2]));attackLock=false;cooldown=0;Math.random=()=>.5;fire();Math.random=originalRandom;");
+  await until(()=>b.run("player.body.hp===0")&&a.run("pvp.kills===1"),"fully charged headshot across range");
+  assert(a.run("scopeCharge()<.25&&inventory[SNIPER].ammo===3"));
   b.run("render()");a.run("aimHeld=false;syncScope();pause();chooseWeapon(MINIGUN);play();swapping=cooldown=0;");
   await until(()=>b.run("[...net.peers.values()][0].weapon===MINIGUN"),"minigun equipped on remote");
   b.run("render()");
@@ -57,7 +61,7 @@ function client(name,map='yard'){
   const start=Date.now();
   for(let i=0;i<100;i++){a.run("for(let j=0;j<4;j++)update(1/120)");await sleep(Math.max(0,start+(i+1)*1000/30-Date.now()))}
   a.run("fireHeld=false");
-  assert(a.run("online()&&inventory[MINIGUN].ammo<120")&&b.run("online()"),"high sustained fire does not trip server limit");
+  assert(a.run("online()&&inventory[MINIGUN].ammo<125")&&b.run("online()"),"high sustained fire does not trip server limit");
   console.log("Passed actual WebSocket room sniper charge/reset, long-range lethal hit, respawn, both remote weapon models, minigun damage and sustained high-rate fire.");
  }finally{for(const c of clients)if(c.run("net.phase!=='offline'"))c.leave()}
 })().catch(e=>{console.error(e);process.exitCode=1});
