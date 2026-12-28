@@ -1,7 +1,7 @@
 # Release-Fire-3d
 yet another AI game, this time a shooter
 
-# Release Fire 3D — v0.13 private-room deathmatch
+# Release Fire 3D — v0.14 private-room deathmatch
 
 This prototype serves the existing standalone HTML game and a small aiohttp WebSocket relay from a single process.
 
@@ -45,3 +45,6 @@ To run the regression checks with a development host on port 18765: `python serv
 - Reliable server combat results are independent of direct WebRTC movement. Hit confirmation, player health/limb effects, blood, ragdolls, detached parts, and kill/death scores synchronize; visuals are locally simulated rather than bit-identical.
 - Three-second automatic respawn with refreshed loadout, healed regions and short spawn protection. Protocol 2 requires all clients to refresh.
 - Run `python combat_rules_test.py` and, with the server running on port 18765, `node combat_test.cjs` for combat regression tests.
+
+## v0.14 focus handling
+Alt-tab or browser focus loss clears held controls without opening the menu. Escape still pauses. Click the game to recapture the mouse after returning (the capture click does not shoot).
