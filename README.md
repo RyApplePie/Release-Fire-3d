@@ -63,3 +63,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Range barrels and counter tops have solid collision; crate caps align with their collider. The multiplayer relay and direct movement accept the higher valid player heights.
 - Protocol 4 keeps players on the same collision version. Refresh all clients.
 - Run `node object_collision_test.cjs` for landing, walking, jumping, side-blocking, stair, ledge and ceiling tests. Existing network and combat tests continue to cover multiplayer.
+
+## v0.17 ragdoll and detached-limb momentum
+- Shared 120 Hz ragdoll solver for offline corpses, detached limbs, and multiplayer corpses uses light time-based air drag rather than heavy per-tick damping.
+- Bodies keep their directional velocity in flight, then lose momentum through contact friction and modest impact restitution; fast nodes sweep against solid obstacles to avoid tunneling.
+- Both maps use the same solid collision geometry as players, including prop tops and barrels. Removed the four-second online corpse simulation cutoff; bodies sleep only after sustained low-speed supported motion. Later impacts wake a sleeping corpse.
+- Existing hit forces, damage, blood dripping, death camera and network protocol are preserved. Ragdoll visuals remain locally simulated.
+- Run `node ragdoll_momentum_test.cjs` for airborne momentum, gravity, continued motion after four seconds, solid impacts, natural resting and wake-on-impact.
