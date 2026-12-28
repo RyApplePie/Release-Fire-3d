@@ -100,3 +100,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Weathered concrete, aggregate, pitting, discoloration and fine cracking on solid cover; panel seams and formwork tie marks on the bunker and outer walls; timber grain and exposed earth detail on trench faces.
 - Existing sandbags, ground layout, collision, spawn pads, weapon balance and networking protocol 8 unchanged.
 - Run `node materials_test.cjs` to check deterministic textures, material isolation and exact geometry preservation against v0.21.
+
+## v0.23 Grenade buff
+- Blast radius increased from 5.5 to 8 in-game metres, maximum damage from 84 to 165. Six exposed body samples share the damage, falling smoothly to zero at the edge. A full-health player standing directly over an unobstructed blast dies, including the thrower.
+- Expanding shockwave and fading outer boundary use the same 8-metre radius as damage. Existing solid cover still blocks individual damage samples.
+- A lethal blast within 2.25 metres of an exposed body sample detaches the head and limb segments, each with independent outward momentum and continuing blood drips; the death camera follows the remaining torso. More distant deaths use normal ragdolls.
+- Combat protocol 9; refresh every client. Server owns damage, gib state and kill scores; hit visibility remains client-side as before.
+- Run `node grenade_test.cjs` and `python combat_rules_test.py`, plus `node grenade_multiplayer_test.cjs` with the local server on port 18765.

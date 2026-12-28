@@ -9,6 +9,9 @@ SEG_REGION = (1,0,0,2,3,2,3,2,3,4,5,4,5,4,5)
 GUNS = {0:(14,1,32,.095),1:(7,10,75,.79),2:(12,1,28,.24),3:(9,1,25,.073),7:(55,1,88,1.25),8:(5,1,8,.125)}
 SNIPER_CHARGE=3.0
 MINIGUN_RAMP=2.2
+GRENADE_RADIUS=8.0
+GRENADE_DAMAGE=165.0
+GRENADE_GIB_RADIUS=2.25
 MELEE = {"jab":(14,1.25,.37), "hook":(25,1.55,.69), "swing":(31,2,.85), "poke":(19,2.65,.54), "kick":(12,1.72,.69)}
 RESPAWN_SECONDS = 3
 SPAWN_PROTECTION = 3
@@ -26,6 +29,10 @@ def distance(a,b):
 
 def position(p):
     s=p["state"];return [s["x"],s["y"]-(.65 if s.get("crouched") else 0),s["z"]]
+
+def blast_damage(seg,dist):
+    weight=.39 if seg==0 else .19 if seg==2 else .105
+    return GRENADE_DAMAGE*weight*max(0,1-dist/GRENADE_RADIUS)**1.15
 
 def new_combat(life=1,kills=0,deaths=0):
     return {"life":life,"hp":100.,"damage":[0.]*6,"eyes":[0.,0.],"detached":[],"segment":[0.]*15,
@@ -73,7 +80,7 @@ def valid_claims(room,p,claims,origin,limit,reach,blast=False):
         t=room["players"].get(ident)
         if not t or (t is p and not blast) or t["combat"]["hp"]<=0 or not t["state"]["ready"]:continue
         if claim.get("life")!=t["combat"]["life"]:continue
-        if distance(origin,position(t))>reach+(1.4 if blast else 2.5):continue
+        if distance(origin,position(t))>reach+(2.1 if blast else 2.5):continue
         groups=claim.get("groups")
         if not isinstance(groups,list) or len(groups)>15:continue
         good=[];segments=set()
@@ -107,8 +114,8 @@ def resolve(room,p,d,now=None):
         gid=d.get("gid");pending=p["grenades_pending"].get(gid) if type(gid) is int else None
         if not pending or not 1.5<=now-pending[0]<=6 or origin is None or distance(origin,pending[1])>28:return None
         del p["grenades_pending"][gid]
-        groups=valid_claims(room,p,d.get("claims"),origin,1,5.5,True)
-        damage,cap=84,84
+        groups=valid_claims(room,p,d.get("claims"),origin,1,GRENADE_RADIUS,True)
+        damage,cap=GRENADE_DAMAGE,GRENADE_DAMAGE
     else:
         if c["hp"]<=0 or d.get("life")!=c["life"] or not valid_origin(p,origin):return None
         if kind=="gun" and weapon in GUNS:
@@ -152,8 +159,7 @@ def resolve(room,p,d,now=None):
         for g in gs:
             seg=g["seg"]
             if blast:
-                weight=.39 if seg==0 else .19 if seg==2 else .105
-                g["damage"]=damage*weight*max(0,1-distance(origin,g["pos"])/5.5)
+                g["damage"]=blast_damage(seg,distance(origin,g["pos"]))
             else:g["damage"]=damage*g["pellets"]*((1.25 if kind=="melee" else 1.55) if seg==2 else 1 if seg==0 else .85)
         total=sum(g["damage"] for g in gs)
         if total<=0:continue
@@ -179,9 +185,12 @@ def resolve(room,p,d,now=None):
             if seg not in (0,1) and (seg!=2 or tc["hp"]<=.00001) and tc["segment"][seg]>=threshold and (amount>=25 or tc["segment"][seg]>=threshold*1.35):
                 if seg not in tc["detached"]:tc["detached"].append(seg)
         killed=tc["hp"]<=.00001
+        gib=killed and blast and any(g["damage"]>0 and distance(origin,g["pos"])<=GRENADE_GIB_RADIUS for g in gs)
+        if gib:
+            tc["detached"]=sorted(set(tc["detached"])|set(range(2,len(SEG_REGION))))
         if killed:
             tc["hp"]=0.;tc["deaths"]+=1;tc["dead_until"]=now+RESPAWN_SECONDS
             if t is not p:c["kills"]+=1
-        results.append({"id":ts["id"],"body":public(t),"groups":gs,"guarded":guarded,"killed":killed,"close":close,"charged":charged_head})
+        results.append({"id":ts["id"],"body":public(t),"groups":gs,"guarded":guarded,"killed":killed,"close":close,"charged":charged_head,"gib":gib})
     return {"type":"attack","kind":kind,"attacker":s["id"],"weapon":weapon,"move":move,"origin":origin,"dir":direction,
             "gid":d.get("gid") if blast else None,"charge":charge,"scopeStarted":scope_started,"scopeSeq":c["scope_seq"],"life":c["life"],"hits":results,"protected":protected,"score":public(p)}

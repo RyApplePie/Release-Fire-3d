@@ -1,4 +1,4 @@
-"""Release Fire 3D v0.22 - movement-only room relay, Python 3.10+."""
+"""Release Fire 3D v0.23 - movement-only room relay, Python 3.10+."""
 import argparse
 import asyncio
 import json
@@ -10,12 +10,12 @@ from pathlib import Path
 from aiohttp import web, WSMsgType
 import combat
 
-PROTOCOL = 8
+PROTOCOL = 9
 MAX_PLAYERS = 8
 MAX_ROOMS = 8
 TICK_HZ = 50
 TICK = 1 / TICK_HZ
-VERSION = "0.22"
+VERSION = "0.23"
 MAX_CONNECTIONS = 32
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 # Authored, collision-tested map spawn pads: x, eye height, z, inward yaw.
@@ -53,7 +53,7 @@ def choose_spawn(room, player=None):
         return (distance, pad != (player or {}).get("last_spawn"))
     return max(pads, key=score)
 
-HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.22.html")
+HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.23.html")
 PACKED_KEYS = ("id", "name", "x", "y", "z", "yaw", "pitch", "weapon", "walk", "aim", "guard", "move", "phase", "shots", "ready", "t", "life", "crouched")
 MOVE_NAMES = {"", "jab", "hook", "swing", "poke", "kick", "throw"}
 
@@ -128,7 +128,7 @@ def make_app(html=HTML):
 
     async def index(request):
         if not html.is_file():
-            return web.Response(status=404, text="Keep Release_Fire_3D_v0.22.html next to server.py.")
+            return web.Response(status=404, text="Keep Release_Fire_3D_v0.23.html next to server.py.")
         return web.FileResponse(html, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "SAMEORIGIN"})
 
     async def health(request):
@@ -170,7 +170,7 @@ def make_app(html=HTML):
             try:
                 data = json.loads(first.data)
                 if not isinstance(data, dict) or data.get("v") != PROTOCOL:
-                    raise ValueError("Incompatible client version. Use v0.22.")
+                    raise ValueError("Incompatible client version. Use v0.23.")
                 kind = data.get("type")
                 name = player_name(data.get("name"))
                 if kind == "create":
@@ -371,6 +371,7 @@ def make_app(html=HTML):
         await asyncio.gather(*(ws.close(code=1001, message=b"Server shutting down") for ws in list(sockets)), return_exceptions=True)
 
     app.router.add_get("/", index)
+    app.router.add_get("/Release_Fire_3D_v0.23.html", index)
     app.router.add_get("/Release_Fire_3D_v0.22.html", index)
     app.router.add_get("/Release_Fire_3D_v0.21.html", index)
     app.router.add_get("/Release_Fire_3D_v0.20.html", index)
@@ -392,7 +393,7 @@ def make_app(html=HTML):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.22 private movement test rooms.")
+    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.23 private movement test rooms.")
     parser.add_argument("--host", default="0.0.0.0", help="Use 127.0.0.1 for this computer only.")
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8765")))
     args = parser.parse_args()
