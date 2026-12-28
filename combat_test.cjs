@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.30.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.31.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -47,8 +47,8 @@ function client(name,map='yard'){
   // Elimination and authoritative respawn.
   for(let i=0;i<7&&b.run("player.body.hp>0");i++){await sleep(140);shoot(2)}
   await until(()=>b.run("player.body.hp===0"),"death");
-  assert(a.run("pvp.kills===1&&pvp.corpses.length===1"));
-  assert(b.run("pvp.deaths===1&&!$('combatDown').hidden&&!!pvp.deathCamera"));
+  assert(a.run("pvp.kills===1&&pvp.corpses.length===1&&pvp.corpses[0].deathTransition&&pvp.corpses[0].droppedWeapon.id===0"));
+  assert(b.run("pvp.deaths===1&&!$('combatDown').hidden&&!!pvp.deathCamera&&pvp.deathCamera.corpse.deathTransition&&pvp.deathCamera.corpse.droppedWeapon.id===0"));
   assert(a.elem("boardKills").textContent.split("\n")[0]==="1");
   assert(b.elem("boardKills").textContent.split("\n")[0]==="1");
   assert(b.run("(()=>{const first=deathView().eye.slice();for(let i=0;i<30;i++)pvpPhysics(1/120);const second=deathView().eye;return len(sub(first,second))>.01&&second.every(Number.isFinite)})()"),"camera follows actual ragdoll");

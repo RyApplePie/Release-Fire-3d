@@ -7,10 +7,10 @@ async def main():
  async with aiohttp.ClientSession() as s:
   base='http://127.0.0.1:18765'
   async with s.get(base+'/') as r:
-   assert r.status==200 and await r.read()==Path('Release_Fire_3D_v0.30.html').read_bytes()
+   assert r.status==200 and await r.read()==Path('Release_Fire_3D_v0.31.html').read_bytes()
   async with s.get(base+'/health') as r:
    h=await r.json()
-   assert h['version']=='0.30' and h['tick_hz']==50
+   assert h['version']=='0.31' and h['tick_hz']==50
   try:
    await s.ws_connect(base+'/ws',origin='https://unrelated.example')
   except aiohttp.WSServerHandshakeError as e:

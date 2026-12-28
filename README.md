@@ -156,3 +156,11 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Pick one of eight clothing/headband colours before creating or joining a room. The relay stores the selection for the room membership; it remains on ragdolls, detached parts and respawns. Spawn protection has a separate ground marker.
 - Cosmetic reload and switch phase are bundled with the existing movement snapshots and direct channel. No additional message cadence or changes to weapon damage, reload speed or fire rate. Protocol 11 requires all clients to refresh.
 - Tests: `node handling_test.cjs` and `node handling_room_test.cjs` (latter requires local host).
+
+## v0.31 Physics-driven death transitions
+
+- Normal lethal hits transfer the exact living pose, locomotion velocity and existing regional reaction velocity to the ragdoll. Short-lived relative joint braces fade over roughly 170–340 ms; the affected region supplies a directional impulse and leg hits cause the knees to yield. No scripted death clips or world-anchored pose constraints.
+- Powerful shotgun/sniper headshots, high-energy explosions, laser and gib deaths immediately use unconstrained ragdolls. Existing collisions and damage rules remain unchanged.
+- The held gun or shovel drops as a three-point physical cosmetic object, retaining movement and colliding with map geometry. It cannot be collected and does not change ammunition or inventory. Unarmed players and grenade holders do not spawn cosmetic drops.
+- Death camera transitions from first person to the existing collision-aware ragdoll-follow camera. All effects are locally simulated from the same confirmed combat event; no new messages or protocol change (11). Exact physical poses may differ slightly between clients.
+- Run `node death_transition_test.cjs` and the existing multiplayer combat and ragdoll momentum tests.
