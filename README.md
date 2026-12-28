@@ -70,3 +70,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Both maps use the same solid collision geometry as players, including prop tops and barrels. Removed the four-second online corpse simulation cutoff; bodies sleep only after sustained low-speed supported motion. Later impacts wake a sleeping corpse.
 - Existing hit forces, damage, blood dripping, death camera and network protocol are preserved. Ragdoll visuals remain locally simulated.
 - Run `node ragdoll_momentum_test.cjs` for airborne momentum, gravity, continued motion after four seconds, solid impacts, natural resting and wake-on-impact.
+
+## v0.18 sniper and minigun
+- Primary slot adds Sniper (5 rounds, 25 reserve, 55 base damage, 1.25 s shot interval, 2.8 s reload). Hold aim to zoom and charge over three seconds. Damage scales from the ordinary region-adjusted hit to 100 at full charge at any playable range. Releasing aim, reloading, swapping, firing, death or losing focus clears the charge. Server measures scoped time and reports the charge start to the client; the existing spawn shield still blocks charged damage.
+- Minigun (180 rounds, 540 reserve, 5 base damage, 4.4 s reload) accelerates from 8 to 24 rounds/sec over 1.8 seconds of continuous fire. Very wide spread, hip fire only, 62% normal movement speed while equipped; releasing the trigger resets the ramp. The server rate-limits the ramp and handles its low damage. Existing weapon IDs and loadout choices remain stable.
+- Distinct first-person/remote models, scope reticle, charge meter, spin rate meter, and touch aim control. Original procedural weapon sounds added.
+- Protocol 5 enables the new weapon IDs and reliable scope-state messages. Same movement tick rate, WebRTC direct routing, and combat model as before. All clients must refresh.
+- Tests: `node heavy_weapons_test.cjs`, `python combat_rules_test.py`, and with the local host running `node heavy_multiplayer_test.cjs` (actual WebSocket room using simulated browser clients).

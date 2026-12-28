@@ -6,7 +6,9 @@ import time
 
 REGIONS = ("head", "torso", "leftArm", "rightArm", "leftLeg", "rightLeg")
 SEG_REGION = (1,0,0,2,3,2,3,2,3,4,5,4,5,4,5)
-GUNS = {0:(14,1,32,.095),1:(7,10,75,.79),2:(12,1,28,.24),3:(9,1,25,.073)}
+GUNS = {0:(14,1,32,.095),1:(7,10,75,.79),2:(12,1,28,.24),3:(9,1,25,.073),7:(55,1,88,1.25),8:(5,1,8,.125)}
+SNIPER_CHARGE=3.0
+MINIGUN_RAMP=1.8
 MELEE = {"jab":(14,1.25,.37), "hook":(25,1.55,.69), "swing":(31,2,.85), "poke":(19,2.65,.54), "kick":(12,1.72,.69)}
 RESPAWN_SECONDS = 3
 SPAWN_PROTECTION = 3
@@ -27,7 +29,7 @@ def position(p):
 
 def new_combat(life=1,kills=0,deaths=0):
     return {"life":life,"hp":100.,"damage":[0.]*6,"eyes":[0.,0.],"detached":[],"segment":[0.]*15,
-            "kills":kills,"deaths":deaths,"dead_until":0.,"protected_until":0.,"grenades":3}
+            "kills":kills,"deaths":deaths,"dead_until":0.,"protected_until":0.,"grenades":3,"scope_start":None,"scope_seq":-1,"mini_start":None,"mini_last":None}
 
 def public(p):
     c=p["combat"]
@@ -35,6 +37,18 @@ def public(p):
 
 def roster(room):
     return [public(p) for p in room["players"].values()]
+
+def set_scope(p,d,now):
+    c=p["combat"]
+    seq=d.get("seq");active=d.get("active")
+    if type(seq) is not int or not c["scope_seq"]<seq<=2**53-1 or type(active) is not bool or d.get("life")!=c["life"] or c["hp"]<=0 or not p["state"]["ready"]:
+        return None
+    c["scope_seq"]=seq
+    c["scope_start"]=now if active else None
+    return {"type":"scope","life":c["life"],"seq":seq,"started":None if c["scope_start"] is None else round(now*1000,3)}
+
+def sniper_charge(c,s,now):
+    return min(1,max(0,(now-c["scope_start"])/SNIPER_CHARGE)) if c["scope_start"] is not None and s["weapon"]==7 else 0
 
 def permit(p,d,now,delay):
     seq=d.get("attack")
@@ -81,12 +95,13 @@ def valid_claims(room,p,claims,origin,limit,reach,blast=False):
 def resolve(room,p,d,now=None):
     now=time.monotonic() if now is None else now
     c=p["combat"];s=p["state"];kind=d.get("kind");weapon=d.get("weapon")
-    if type(weapon) is not int or not 0<=weapon<=6 or not s["ready"]:return None
+    if type(weapon) is not int or not 0<=weapon<=8 or not s["ready"]:return None
     origin=vec(d.get("origin"));direction=vec(d.get("dir"));move=d.get("move","")
     if direction is None:return None
     n=math.sqrt(sum(x*x for x in direction))
     if not .5<=n<=1.5:return None
     direction=[x/n for x in direction]
+    charge=0.0;scope_started=None
     blast=kind=="explode" and weapon==6
     if blast:
         gid=d.get("gid");pending=p["grenades_pending"].get(gid) if type(gid) is int else None
@@ -98,7 +113,19 @@ def resolve(room,p,d,now=None):
         if c["hp"]<=0 or d.get("life")!=c["life"] or not valid_origin(p,origin):return None
         if kind=="gun" and weapon in GUNS:
             damage,pellets,cap,delay=GUNS[weapon]
+            if weapon==8:
+                start=c["mini_start"] if c["mini_last"] is not None and now-c["mini_last"]<=.3 else now
+                ramp=min(1,max(0,(now-start)/MINIGUN_RAMP))
+                delay=1/(8+16*ramp)
             if not permit(p,d,now,delay):return None
+            if weapon==8:
+                c["mini_start"]=start;c["mini_last"]=now
+            else:c["mini_start"]=c["mini_last"]=None
+            if weapon==7:
+                charge=sniper_charge(c,s,now)
+                if c["scope_start"] is not None:
+                    c["scope_start"]=now;scope_started=round(now*1000,3)
+            else:c["scope_start"]=None
             groups=valid_claims(room,p,d.get("claims"),origin,pellets,80)
         elif kind=="melee" and weapon in (4,5) and move in MELEE and (move=="kick" or (weapon==4 and move in ("jab","hook")) or (weapon==5 and move in ("swing","poke"))):
             damage,reach,delay=MELEE[move];cap=26 if weapon==4 else 45
@@ -130,7 +157,10 @@ def resolve(room,p,d,now=None):
             else:g["damage"]=damage*g["pellets"]*((1.25 if kind=="melee" else 1.55) if seg==2 else 1 if seg==0 else .85)
         total=sum(g["damage"] for g in gs)
         if total<=0:continue
-        scale=(max(100,total) if close else min(total,cap))/total
+        allowed=max(100,total) if close else min(total,cap)
+        if kind=="gun" and weapon==7:
+            allowed=100 if charge>=1 else min(99.9,allowed+(100-allowed)*charge)
+        scale=allowed/total
         if guarded:scale*=.12 if ts["weapon"]==5 else .20
         for g in gs:
             seg=g["seg"];region=SEG_REGION[seg]
@@ -148,6 +178,6 @@ def resolve(room,p,d,now=None):
         if killed:
             tc["hp"]=0.;tc["deaths"]+=1;tc["dead_until"]=now+RESPAWN_SECONDS
             if t is not p:c["kills"]+=1
-        results.append({"id":ts["id"],"body":public(t),"groups":gs,"guarded":guarded,"killed":killed,"close":close})
+        results.append({"id":ts["id"],"body":public(t),"groups":gs,"guarded":guarded,"killed":killed,"close":close,"charged":weapon==7 and charge>=1})
     return {"type":"attack","kind":kind,"attacker":s["id"],"weapon":weapon,"move":move,"origin":origin,"dir":direction,
-            "gid":d.get("gid") if blast else None,"hits":results,"protected":protected,"score":public(p)}
+            "gid":d.get("gid") if blast else None,"charge":charge,"scopeStarted":scope_started,"scopeSeq":c["scope_seq"],"life":c["life"],"hits":results,"protected":protected,"score":public(p)}

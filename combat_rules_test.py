@@ -56,3 +56,41 @@ room,a,b=setup(1)
 b['combat']['protected_until']=13
 assert shot(room,a,b,0,0,13)['hits']
 print("Passed server-side immunity, no injuries or kills while protected, early attack cancellation and natural expiry.")
+
+# Sniper charge uses server time and is consumed on each shot.
+room,a,b=setup(45);a['state']['weapon']=7
+assert shot(room,a,b,7,2,10)['hits'][0]['body']['hp']>0
+room,a,b=setup(45);a['state']['weapon']=7
+assert set_scope(a,{'seq':1,'life':1,'active':True},10)['started']==10000
+partial=shot(room,a,b,7,0,11.5)
+assert 0<b['combat']['hp']<45 and partial['charge']==.5
+assert a['combat']['scope_start']==11.5
+room,a,b=setup(62);a['state']['weapon']=7
+set_scope(a,{'seq':1,'life':1,'active':True},10)
+full=shot(room,a,b,7,14,13)
+assert full['hits'][0]['charged'] and b['combat']['hp']==0 and a['combat']['kills']==1
+assert full['scopeStarted']==13000
+room,a,b=setup(40);a['state']['weapon']=7
+set_scope(a,{'seq':1,'life':1,'active':True},10)
+set_scope(a,{'seq':2,'life':1,'active':False},12.9)
+set_scope(a,{'seq':3,'life':1,'active':True},13)
+assert shot(room,a,b,7,0,13.01)['charge']<.01 and b['combat']['hp']>40
+room,a,b=setup(40);a['state']['weapon']=7
+set_scope(a,{'seq':1,'life':1,'active':True},10);b['combat']['protected_until']=14
+assert shot(room,a,b,7,0,13)['hits']==[] and b['combat']['hp']==100
+# Minigun starts slow, accepts a realistic accelerating sustained cadence,
+# and has a low per-bullet cap. Extra rapidly injected shots are limited.
+room,a,b=setup();a['state']['weapon']=8
+e=shot(room,a,b,8,0,10)
+assert e and 95==b['combat']['hp']
+room,a,b=setup();a['state']['weapon']=8
+now=10;accepted=0
+while now<13:
+ e=shot(room,a,b,8,0,now)
+ accepted+=e is not None
+ now+=1/(8+16*min(1,(now-10)/1.8))+.002
+assert accepted>=45,accepted
+room,a,b=setup();a['state']['weapon']=8
+accepted=sum(shot(room,a,b,8,0,10+i*.001) is not None for i in range(100))
+assert accepted<10,accepted
+print("Passed server-owned sniper charging, long-range full-charge kill, scope cancellation, spawn protection, minigun low damage and ramp rate limiter.")
