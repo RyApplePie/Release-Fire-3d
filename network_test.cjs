@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.14.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.15.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -29,7 +29,7 @@ function client(name,map='yard'){
   assert(/^[A-Z2-9]{6}$/.test(room));assert(A.run("targets.length===0&&mapKey==='yard'&&player.z===16.5"));
   const B=client('Blair','range');clients.push(B);B.elem('netCode').value=room;B.elem('netJoin').onclick();
   await until(()=>B.run("online()")&&A.run("net.peers.size===1")&&B.run("net.peers.size===1"),'join room and roster');
-  assert(B.run("mapKey==='yard'&&targets.length===0&&player.x===2&&player.z===14"));
+  assert(B.run("mapKey==='yard'&&targets.length===0&&player.x===0&&player.z===-16.5"));
   assert.notEqual(A.run("net.id"),B.run("net.id"));
   assert(A.elem('mapChoice').disabled&&B.elem('reset').hidden);
   A.run("play()");B.run("play()");

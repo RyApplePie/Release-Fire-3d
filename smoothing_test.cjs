@@ -6,7 +6,7 @@ async function until(fn,description){
  while(Date.now()<deadline){if(fn())return;await sleep(30)}
  throw Error("Timed out: "+description);
 }
-function client(name,map='yard',file='Release_Fire_3D_v0.14.html'){
+function client(name,map='yard',file='Release_Fire_3D_v0.15.html'){
  const code=fs.readFileSync(file,'utf8').split('<script>\n')[1].split('\n</script>')[0];
  const elements={};let draws=0;
  const gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true,drawArrays:()=>draws++},{get:(o,k)=>k in o?o[k]:(typeof k==="string"&&k.toUpperCase()===k?0:(...args)=>({}))});
@@ -50,7 +50,7 @@ const oldPath=fs.existsSync("Release_Fire_3D_v0.10.html")?"Release_Fire_3D_v0.10
 const old=client("old","yard",oldPath),modern=client("new");
 for(const [label,jitter] of [["stable",[0,2,1,4,2,0]],["variable",[0,15,5,27,2,12,30,6,17,0,23,9]]]){
  const a=simulate(old,30,jitter),b=simulate(modern,50,jitter);
- console.log(label+": v0.10 "+a.delay.toFixed(1)+"ms, error "+a.error.toFixed(3)+" m/s; v0.14 "+b.delay.toFixed(1)+"ms, error "+b.error.toFixed(3)+" m/s");
+ console.log(label+": v0.10 "+a.delay.toFixed(1)+"ms, error "+a.error.toFixed(3)+" m/s; v0.15 "+b.delay.toFixed(1)+"ms, error "+b.error.toFixed(3)+" m/s");
  assert(b.delay<a.delay-7,"reduces apparent movement delay");
  assert(b.error<.18,"movement stays smooth under jitter");
 }

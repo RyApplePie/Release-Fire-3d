@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.14.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.15.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -49,9 +49,11 @@ class MockRTC{
   b.elem("netCode").value=a.run("net.room");b.elem("netJoin").onclick();await until(()=>b.run("online()")&&a.run("net.peers.size===1"),"join");
   await until(()=>a.run("rtcAllDirect()")&&b.run("rtcAllDirect()"),"direct movement");
   a.run("play()");b.run("play()");await until(()=>a.run("[...net.peers.values()][0].ready")&&b.run("[...net.peers.values()][0].ready"),"ready");
+  await until(()=>b.run("protectionLeft()>0")&&a.run("protectionLeft()>0"),"initial shields");
+  await sleep(3100);
   a.run("tickPeers(1/60);const opp=pvpTargets()[0];const q=mix(opp.nodes[0],opp.nodes[1],.5),d=sub(q,eye());player.yaw=Math.atan2(d[0],-d[2]);player.pitch=Math.atan2(d[1],Math.hypot(d[0],d[2]));aim=1;");
   assert(a.run("raycast(eye(),forward()).target?.remoteId===opp.remoteId"),"real rendered hitboxes and world line of sight");
-  a.run("fire()");
+  a.run("const originalRandom=Math.random;Math.random=()=>.5;fire();Math.random=originalRandom;");
   await until(()=>b.run("player.body.hp<100"),"actual gun shot transfers health damage");
   assert(a.run("pvpInfo(opp.remoteId).hp<100"));
   console.log("Actual rifle fire across real room: target health",b.run("player.body.hp"));
@@ -67,10 +69,19 @@ class MockRTC{
   for(let i=0;i<7&&b.run("player.body.hp>0");i++){await sleep(140);shoot(2)}
   await until(()=>b.run("player.body.hp===0"),"death");
   assert(a.run("pvp.kills===1&&pvp.corpses.length===1"));
-  assert(b.run("pvp.deaths===1&&!$('combatDown').hidden"));
+  assert(b.run("pvp.deaths===1&&!$('combatDown').hidden&&!!pvp.deathCamera"));
+  assert(a.elem("boardKills").textContent.split("\n")[0]==="1");
+  assert(b.elem("boardKills").textContent.split("\n")[0]==="1");
+  assert(b.run("(()=>{const first=deathView().eye.slice();for(let i=0;i<30;i++)pvpPhysics(1/120);const second=deathView().eye;return len(sub(first,second))>.01&&second.every(Number.isFinite)})()"),"camera follows actual ragdoll");
+  b.run("render()");
   await until(()=>b.run("pvp.life===2&&player.body.hp===100"),"automatic respawn");
   assert(b.run("pvp.deaths===1&&player.body.damage.leftArm===0&&$('combatDown').hidden"));
   assert(a.run("pvp.kills===1&&pvpInfo(opp.remoteId).life===2"));
+  assert(b.run("pvp.deathCamera===null&&protectionLeft()>2000&&pvp.spawnPoints.some(p=>p[0]===player.x&&p[1]===player.y&&p[2]===player.z)"));
+  assert(a.run("protectionLeft(opp.remoteId)>0"));
+  shoot(2);await sleep(180);assert(b.run("player.body.hp===100"),"spawn shield blocks damage");
+  b.run("pvpSend('gun',0,eye(),forward(),[])");await until(()=>b.run("protectionLeft()===0")&&a.run("protectionLeft(opp.remoteId)===0"),"firing drops protection");
+  shoot(2);await until(()=>b.run("player.body.hp<100"),"damage resumes after attack");
   console.log("Passed replicated limb impairments, health, death, ragdolls, kill/death count, automatic respawn and reset.");
  }finally{for(const c of clients)if(c.run("net.phase!=='offline'"))c.leave()}
 })().catch(e=>{console.error(e);process.exitCode=1});

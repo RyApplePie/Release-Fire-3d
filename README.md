@@ -48,3 +48,11 @@ To run the regression checks with a development host on port 18765: `python serv
 
 ## v0.14 focus handling
 Alt-tab or browser focus loss clears held controls without opening the menu. Escape still pauses. Click the game to recapture the mouse after returning (the capture click does not shoot).
+
+## v0.15 multiplayer respawns and leaderboard
+- Follow the local ragdoll with a collision-aware third-person death camera during the three-second respawn countdown.
+- Eight authored, floor-height-aware spawn pads per map (including two elevated Open Yard terrace pads). The server prefers the pad farthest from living opponents, and clients draw subtle floor rings at the pads.
+- Three seconds of server-owned immunity on first entry and after each respawn; a valid gun, melee, or grenade attack immediately cancels it. Shielded players are marked and damage is rejected before injury or score calculation.
+- Live room leaderboard sorted by kills, then fewer deaths; counts survive respawns and reset when leaving the room. No persistent global ranking.
+- The reliable combat protocol is now 3; movement packet format and WebRTC routing are unchanged. Refresh all clients after deployment.
+- Tests: `node spawn_layout_test.cjs`, `python combat_rules_test.py`, and `node combat_test.cjs` / `node direct_combat_test.cjs` with a local server on port 18765. Death-camera, shield and leaderboard checks use the actual game script in a simulated browser; native WebRTC and visual checks remain device tests.

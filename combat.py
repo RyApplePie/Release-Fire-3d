@@ -9,6 +9,7 @@ SEG_REGION = (1,0,0,2,3,2,3,2,3,4,5,4,5,4,5)
 GUNS = {0:(14,1,32,.095),1:(7,10,75,.79),2:(12,1,28,.24),3:(9,1,25,.073)}
 MELEE = {"jab":(14,1.25,.37), "hook":(25,1.55,.69), "swing":(31,2,.85), "poke":(19,2.65,.54), "kick":(12,1.72,.69)}
 RESPAWN_SECONDS = 3
+SPAWN_PROTECTION = 3
 
 def finite(v,a,b):
     return type(v) in (int,float) and math.isfinite(v) and a <= v <= b
@@ -30,7 +31,7 @@ def new_combat(life=1,kills=0,deaths=0):
 
 def public(p):
     c=p["combat"]
-    return {"id":p["state"]["id"], **{k:list(c[k]) if isinstance(c[k],list) else c[k] for k in ("life","hp","damage","eyes","detached","kills","deaths")}}
+    return {"id":p["state"]["id"], "protectedUntil":round(c["protected_until"]*1000,3), **{k:list(c[k]) if isinstance(c[k],list) else c[k] for k in ("life","hp","damage","eyes","detached","kills","deaths")}}
 
 def roster(room):
     return [public(p) for p in room["players"].values()]
@@ -105,14 +106,17 @@ def resolve(room,p,d,now=None):
             groups=valid_claims(room,p,d.get("claims"),origin,1,reach)
         elif kind=="throw" and weapon==6:
             if c["grenades"]<=0 or not permit(p,d,now,.8):return None
+            c["protected_until"]=0.
             c["grenades"]-=1
             gid=d["attack"];p["grenades_pending"][gid]=(now,origin)
-            return {"type":"attack","kind":"throw","attacker":s["id"],"weapon":6,"origin":origin,"dir":direction,"gid":gid,"hits":[]}
+            return {"type":"attack","kind":"throw","attacker":s["id"],"weapon":6,"origin":origin,"dir":direction,"gid":gid,"hits":[],"score":public(p)}
         else:return None
-    results=[]
+    if not blast:c["protected_until"]=0.
+    results=[];protected=[]
     for t,gs,center in groups:
         tc=t["combat"];ts=t["state"]
-        if now<tc["protected_until"]:continue
+        if now<tc["protected_until"]:
+            protected.append(ts["id"]);continue
         close=kind=="gun" and weapon==1 and center and sum(g["pellets"] for g in gs if g["seg"]==2)>=5 and distance(origin,position(t))<=2.1 and any(g["seg"]==2 and distance(origin,g["pos"])<=1.65 for g in gs)
         guarded=False
         if kind=="melee" and ts["weapon"] in (4,5) and ts["guard"]>=.72:
@@ -146,4 +150,4 @@ def resolve(room,p,d,now=None):
             if t is not p:c["kills"]+=1
         results.append({"id":ts["id"],"body":public(t),"groups":gs,"guarded":guarded,"killed":killed,"close":close})
     return {"type":"attack","kind":kind,"attacker":s["id"],"weapon":weapon,"move":move,"origin":origin,"dir":direction,
-            "gid":d.get("gid") if blast else None,"hits":results,"score":public(p)}
+            "gid":d.get("gid") if blast else None,"hits":results,"protected":protected,"score":public(p)}

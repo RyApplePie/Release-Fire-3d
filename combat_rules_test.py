@@ -41,3 +41,18 @@ b['combat']['life']=2
 e=resolve(room,a,dict(kind='gun',weapon=0,attack=2,life=1,origin=position(a),dir=[0,0,-1],claims=[dict(id='b',life=1,groups=[dict(seg=0,pellets=1,pos=position(b))])]),11)
 assert e and not e['hits']
 print("Passed weapon damage caps, point-blank shotgun exception, detachment, guard, melee range, grenade fuse/damage, duplicate suppression and stale-life rejection.")
+
+# Immunity is enforced for all damage types and ends on a valid offensive action.
+room,a,b=setup(1)
+b['combat']['protected_until']=13
+e=shot(room,a,b,1,2,10,10,True)
+assert not e['hits'] and e['protected']==['b'] and b['combat']['hp']==100
+assert b['combat']['damage']==[0.]*6 and a['combat']['kills']==0
+e=shot(room,b,a,0,0,11)
+assert b['combat']['protected_until']==0 and e['score']['protectedUntil']==0
+e=shot(room,a,b,0,0,12)
+assert e['hits'] and b['combat']['hp']<100
+room,a,b=setup(1)
+b['combat']['protected_until']=13
+assert shot(room,a,b,0,0,13)['hits']
+print("Passed server-side immunity, no injuries or kills while protected, early attack cancellation and natural expiry.")

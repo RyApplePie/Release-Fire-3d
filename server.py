@@ -1,4 +1,4 @@
-"""Release Fire 3D v0.14 - movement-only room relay, Python 3.10+."""
+"""Release Fire 3D v0.15 - movement-only room relay, Python 3.10+."""
 import argparse
 import asyncio
 import json
@@ -10,29 +10,43 @@ from pathlib import Path
 from aiohttp import web, WSMsgType
 import combat
 
-PROTOCOL = 2
+PROTOCOL = 3
 MAX_PLAYERS = 8
 MAX_ROOMS = 8
 TICK_HZ = 50
 TICK = 1 / TICK_HZ
-VERSION = "0.14"
+VERSION = "0.15"
 MAX_CONNECTIONS = 32
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+# Authored, collision-tested map spawn pads: x, eye height, z, inward yaw.
 MAPS = {
     "yard": {
         "bounds": (-29.25, 29.25, -19.25, 19.25, 5.55),
-        "spawns": [(0, 16.5, 0), (2, 14, math.pi), (-2, 14, math.pi),
-                   (0, 12, math.pi), (-2, 16.5, 0), (2, 16.5, 0),
-                   (-2, 11.5, math.pi), (2, 11.5, math.pi)],
+        "spawns": [(0,1.65,16.5,0), (0,1.65,-16.5,math.pi),
+                   (-17,1.65,-9,1.0), (17,1.65,9,-2.0),
+                   (-17,1.65,9,1.0), (17,1.65,-9,-2.0),
+                   (-24,4.05,0,math.pi/2), (24,4.05,0,-math.pi/2)],
     },
     "range": {
         "bounds": (-17.2, 17.2, -39.2, 11.2, 3.1),
-        "spawns": [(0, 7.5, 0), (2, 4.8, math.pi), (-2, 4.8, math.pi),
-                   (0, 2.8, math.pi), (-2, 7.5, 0), (2, 7.5, 0),
-                   (-2, 2.2, math.pi), (2, 2.2, math.pi)],
+        "spawns": [(0,1.65,7.5,0), (0,1.65,-37.5,math.pi),
+                   (-15,1.65,-29,1.0), (15,1.65,-34,-1.5),
+                   (-15,1.65,-3,1.0), (15,1.65,5,-1.5),
+                   (-8,1.65,-17,1.5), (8,1.65,-8,-1.5)],
     },
 }
-HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.14.html")
+
+def choose_spawn(room, player=None):
+    """Maximize distance to the closest living player; avoid reusing last pad on ties."""
+    others = [p["state"] for p in room["players"].values() if p is not player and p["combat"]["hp"] > 0]
+    pads = MAPS[room["map"]]["spawns"]
+    def score(pad):
+        x,y,z,_ = pad
+        distance = min((math.dist((x,y,z),(o["x"],o["y"],o["z"])) for o in others), default=100)
+        return (distance, pad != (player or {}).get("last_spawn"))
+    return max(pads, key=score)
+
+HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.15.html")
 PACKED_KEYS = ("id", "name", "x", "y", "z", "yaw", "pitch", "weapon", "walk", "aim", "guard", "move", "phase", "shots", "ready", "t", "life")
 MOVE_NAMES = {"", "jab", "hook", "swing", "poke", "kick", "throw"}
 
@@ -107,7 +121,7 @@ def make_app(html=HTML):
 
     async def index(request):
         if not html.is_file():
-            return web.Response(status=404, text="Keep Release_Fire_3D_v0.14.html next to server.py.")
+            return web.Response(status=404, text="Keep Release_Fire_3D_v0.15.html next to server.py.")
         return web.FileResponse(html, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "SAMEORIGIN"})
 
     async def health(request):
@@ -149,7 +163,7 @@ def make_app(html=HTML):
             try:
                 data = json.loads(first.data)
                 if not isinstance(data, dict) or data.get("v") != PROTOCOL:
-                    raise ValueError("Incompatible client version. Use v0.14.")
+                    raise ValueError("Incompatible client version. Use v0.15.")
                 kind = data.get("type")
                 name = player_name(data.get("name"))
                 if kind == "create":
@@ -172,16 +186,16 @@ def make_app(html=HTML):
                     raise ValueError("Room is full (8 players).")
                 used = {p["slot"] for p in room["players"].values()}
                 slot = next(i for i in range(MAX_PLAYERS) if i not in used)
-                x, z, yaw = MAPS[room["map"]]["spawns"][slot]
+                x, y, z, yaw = choose_spawn(room)
                 ident = secrets.token_hex(6)
-                initial = {"id": ident, "name": name, "x": x, "y": 1.65, "z": z, "yaw": yaw, "pitch": 0,
+                initial = {"id": ident, "name": name, "x": x, "y": y, "z": z, "yaw": yaw, "pitch": 0,
                            "weapon": 0, "walk": 0, "aim": 0, "guard": 0, "move": "", "phase": 0, "shots": 0,
                            "ready": False, "t": server_time(), "life": 1}
-                player = {"ws": ws, "state": initial, "slot": slot, "seq": -1, "last": time.monotonic(), "outbox": asyncio.Queue(maxsize=1), "compact": data.get("compact") is True, "p2p": data.get("p2p") is True, "signal_times": [], "combat": combat.new_combat(), "attack_seq": -1, "grenades_pending": {}}
+                player = {"ws": ws, "state": initial, "slot": slot, "last_spawn": (x,y,z,yaw), "entered": False, "seq": -1, "last": time.monotonic(), "outbox": asyncio.Queue(maxsize=1), "compact": data.get("compact") is True, "p2p": data.get("p2p") is True, "signal_times": [], "combat": combat.new_combat(), "attack_seq": -1, "grenades_pending": {}}
                 room["players"][ident] = player
                 room["revision"] += 1
                 await send(ws, {"type": "welcome", "v": PROTOCOL, "room": room["code"], "id": ident,
-                                "map": room["map"], "spawn": [x, 1.65, z, yaw], "players": snapshot(room), "t": server_time(), "rtcPeers": rtc_peers(room), "combat": combat.roster(room)})
+                                "map": room["map"], "spawn": [x, y, z, yaw], "spawnPoints": MAPS[room["map"]]["spawns"], "players": snapshot(room), "t": server_time(), "rtcPeers": rtc_peers(room), "combat": combat.roster(room)})
                 writer = asyncio.create_task(snapshot_writer(ws, player["outbox"]))
             except (ValueError, TypeError, KeyError, StopIteration, RecursionError) as exc:
                 await send(ws, {"type": "error", "message": str(exc)[:160]})
@@ -273,6 +287,10 @@ def make_app(html=HTML):
                     old.update(x=x, y=y, z=z, yaw=yaw, pitch=pitch, weapon=weapon, walk=walk, aim=aim,
                                guard=guard, move=move, phase=phase, shots=shots, ready=d["ready"], t=server_time())
                     room["revision"] += 1
+                    if d["ready"] and not player["entered"]:
+                        player["entered"] = True
+                        player["combat"]["protected_until"] = now + combat.SPAWN_PROTECTION
+                        await room_event(room, {"type":"protection", "body":combat.public(player)})
                 except (ValueError, TypeError, OverflowError, RecursionError):
                     continue
         except (asyncio.TimeoutError, ConnectionError):
@@ -304,12 +322,13 @@ def make_app(html=HTML):
                 for p in list(room["players"].values()):
                     c=p["combat"]
                     if c["hp"]<=0 and now>=c["dead_until"]:
-                        x,z,yaw=max(MAPS[room["map"]]["spawns"],key=lambda spawn:min((math.hypot(spawn[0]-other["state"]["x"],spawn[1]-other["state"]["z"]) for other in room["players"].values() if other is not p and other["combat"]["hp"]>0),default=0))
+                        x,y,z,yaw=choose_spawn(room,p)
+                        p["last_spawn"]=(x,y,z,yaw)
                         p["combat"]=combat.new_combat(c["life"]+1,c["kills"],c["deaths"])
-                        p["combat"]["protected_until"]=now+1
-                        p["state"].update(x=x,y=1.65,z=z,yaw=yaw,pitch=0,walk=0,aim=0,guard=0,move="",phase=0,life=c["life"]+1,t=server_time())
+                        p["combat"]["protected_until"]=now+combat.SPAWN_PROTECTION
+                        p["state"].update(x=x,y=y,z=z,yaw=yaw,pitch=0,walk=0,aim=0,guard=0,move="",phase=0,life=c["life"]+1,t=server_time())
                         p["last"]=now;p["attack_deadline"]=now;room["revision"]+=1
-                        await room_event(room,{"type":"respawn","body":combat.public(p),"spawn":[x,1.65,z,yaw]})
+                        await room_event(room,{"type":"respawn","body":combat.public(p),"spawn":[x,y,z,yaw]})
                     p["grenades_pending"]={gid:v for gid,v in p["grenades_pending"].items() if now-v[0]<7}
                 # No identical room snapshots at 50Hz when everyone is idle.
                 if room["revision"] == room["sent_revision"] and stamp - room["last_send"] < 150:
@@ -338,6 +357,7 @@ def make_app(html=HTML):
         await asyncio.gather(*(ws.close(code=1001, message=b"Server shutting down") for ws in list(sockets)), return_exceptions=True)
 
     app.router.add_get("/", index)
+    app.router.add_get("/Release_Fire_3D_v0.15.html", index)
     app.router.add_get("/Release_Fire_3D_v0.14.html", index)
     app.router.add_get("/Release_Fire_3D_v0.13.html", index)
     app.router.add_get("/Release_Fire_3D_v0.12.html", index)
@@ -351,7 +371,7 @@ def make_app(html=HTML):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.14 private movement test rooms.")
+    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.15 private movement test rooms.")
     parser.add_argument("--host", default="0.0.0.0", help="Use 127.0.0.1 for this computer only.")
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8765")))
     args = parser.parse_args()
