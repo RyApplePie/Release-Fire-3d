@@ -142,3 +142,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - A lightweight constraint pass preserves animated bone lengths as much as possible; weapon position follows the grip. Rendered character hitboxes use the same reacted pose. First-person viewmodel receives a small directional flinch without changing camera aim or movement input.
 - Multiplayer uses existing server-confirmed damage events, including actual limb groups. No extra movement packets, no effect from shields or spawn-protected hits, and reactions clear on respawn. Existing lethal ragdoll and gib behaviour stays intact. Protocol 10 unchanged.
 - This is a hybrid visual/pose system, not full active ragdolls: no new knockdowns, movement forces, stamina or damage rules.
+
+## v0.29 Locomotion animation overhaul
+
+- Velocity-driven procedural locomotion for practice targets, bots, local combat poses and remote players: breathing idles, forward and backward walks, diagonal movement and strafing, speed-blended running, lowered crouch locomotion, airborne leg tuck/extension and landing compression.
+- Separate stance and swing phases, distance/speed-driven cadence, knee bend solved with two-bone IK, bounded foot reach, hip bob/sway, upper-body lean and counter-swing, and held weapons following the upper body. First-person weapon bob uses actual locomotion rather than just input; the player controller, camera aiming and movement speeds are unchanged.
+- Existing melee/weapon poses and regional hit reaction springs layer on the locomotion pose. Rendered hitboxes follow the animated geometry. Death ragdolls inherit the current pose.
+- Remote movement is inferred from interpolated positions, not extra packets; animation phase is client-side. No protocol change (10). Crouch clearance still changes immediately for gameplay; foot contacts are approximate on uneven geometry, not terrain-locked IK.
