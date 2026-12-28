@@ -128,3 +128,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Kicks lift the knee, extend the boot and retract the leg; both fists and shovel shift out of the way. Guarded hits visibly recoil and settle. Arm joints bend with the hands and include subtle look sway, movement, landing and holster motion.
 - All animation contacts use the original melee hit fractions; damage, reach, duration, cooldown, block strength, knockback and protocol 9 are unchanged. The new animations are first-person only.
 - Run `node melee_animation_test.cjs` to check strike frames, animated poses, blocking and reset behavior; `node weapon_animation_test.cjs` for the previous weapon animations.
+
+## v0.27 Power-ups
+
+- Three pickups spawn at randomly chosen, collision-tested navigation points on each map. Taken pickups return after eight seconds at random points; types and locations are shared by all clients online.
+- Rapid Fire doubles projectiles per shot without consuming extra ammo and halves reload duration for 15 seconds. Speed Boost doubles movement for 15 seconds. Both refresh rather than stack.
+- Shield has 50 HP and absorbs the whole incoming attack, including the hit that breaks it. Laser Cannon is a one-use pickup: press L or 5 (LASER on touch) to charge for 1.5 seconds. A ground warning shows the 3.6 m beam path, then the laser crosses the map through cover, gibbing unshielded targets. A shield absorbs the beam and is consumed. Spawn immunity remains intact.
+- Online pickup ownership, shield damage and laser timing/hits are server-controlled. Offline bots don't collect power-ups yet. Client/server protocol 10; refresh all browsers.

@@ -1,4 +1,4 @@
-"""Release Fire 3D v0.26 - movement-only room relay, Python 3.10+."""
+"""Release Fire 3D v0.27 - movement-only room relay, Python 3.10+."""
 import argparse
 import asyncio
 import json
@@ -9,13 +9,14 @@ import time
 from pathlib import Path
 from aiohttp import web, WSMsgType
 import combat
+import powerups
 
-PROTOCOL = 9
+PROTOCOL = 10
 MAX_PLAYERS = 8
 MAX_ROOMS = 8
 TICK_HZ = 50
 TICK = 1 / TICK_HZ
-VERSION = "0.26"
+VERSION = "0.27"
 MAX_CONNECTIONS = 32
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 # Authored, collision-tested map spawn pads: x, eye height, z, inward yaw.
@@ -53,7 +54,7 @@ def choose_spawn(room, player=None):
         return (distance, pad != (player or {}).get("last_spawn"))
     return max(pads, key=score)
 
-HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.26.html")
+HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.27.html")
 PACKED_KEYS = ("id", "name", "x", "y", "z", "yaw", "pitch", "weapon", "walk", "aim", "guard", "move", "phase", "shots", "ready", "t", "life", "crouched")
 MOVE_NAMES = {"", "jab", "hook", "swing", "poke", "kick", "throw"}
 
@@ -128,7 +129,7 @@ def make_app(html=HTML):
 
     async def index(request):
         if not html.is_file():
-            return web.Response(status=404, text="Keep Release_Fire_3D_v0.26.html next to server.py.")
+            return web.Response(status=404, text="Keep Release_Fire_3D_v0.27.html next to server.py.")
         return web.FileResponse(html, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "SAMEORIGIN"})
 
     async def health(request):
@@ -170,7 +171,7 @@ def make_app(html=HTML):
             try:
                 data = json.loads(first.data)
                 if not isinstance(data, dict) or data.get("v") != PROTOCOL:
-                    raise ValueError("Incompatible client version. Use v0.26.")
+                    raise ValueError("Incompatible client version. Use v0.27.")
                 kind = data.get("type")
                 name = player_name(data.get("name"))
                 if kind == "create":
@@ -181,6 +182,7 @@ def make_app(html=HTML):
                         raise ValueError("Unknown map.")
                     code = new_code()
                     room = {"code": code, "map": mapkey, "players": {}, "revision": 0, "sent_revision": -1, "last_send": 0, "combat_lock": asyncio.Lock()}
+                    powerups.init(room)
                     rooms[code] = room
                 elif kind == "join":
                     code = str(data.get("room", "")).strip().upper()
@@ -202,7 +204,7 @@ def make_app(html=HTML):
                 room["players"][ident] = player
                 room["revision"] += 1
                 await send(ws, {"type": "welcome", "v": PROTOCOL, "room": room["code"], "id": ident,
-                                "map": room["map"], "spawn": [x, y, z, yaw], "spawnPoints": MAPS[room["map"]]["spawns"], "players": snapshot(room), "t": server_time(), "rtcPeers": rtc_peers(room), "combat": combat.roster(room)})
+                                "map": room["map"], "spawn": [x, y, z, yaw], "spawnPoints": MAPS[room["map"]]["spawns"], "players": snapshot(room), "t": server_time(), "rtcPeers": rtc_peers(room), "combat": combat.roster(room),"pickups":powerups.public(room),"charges":list(room["laser_charges"].values())})
                 writer = asyncio.create_task(snapshot_writer(ws, player["outbox"]))
             except (ValueError, TypeError, KeyError, StopIteration, RecursionError) as exc:
                 await send(ws, {"type": "error", "message": str(exc)[:160]})
@@ -253,9 +255,14 @@ def make_app(html=HTML):
                         event= combat.set_scope(player,d,now)
                         if event is not None:await send(ws,event)
                         continue
+                    if d.get("type") == "laser":
+                        async with room["combat_lock"]:
+                            event=powerups.start(room,player,d,now)
+                            if event:await room_event(room,event)
+                        continue
                     if d.get("type") == "attack":
                         async with room["combat_lock"]:
-                            event = combat.resolve(room, player, d, now)
+                            event = combat.resolve(room, player, d, now) if player["state"]["id"] not in room["laser_charges"] or d.get("kind")=="explode" else None
                             if event is not None:
                                 await room_event(room, event)
                         continue
@@ -292,7 +299,8 @@ def make_app(html=HTML):
                     # Movement is intentionally client-predicted/validated, not anti-cheat authoritative yet.
                     old = player["state"]
                     elapsed = min(1.5, max(0.05, now - player["last"]))
-                    if math.hypot(x-old["x"], z-old["z"]) > 9.0*elapsed + 0.85:
+                    if player["state"]["id"] in room["laser_charges"]:x,z=old["x"],old["z"]
+                    if math.hypot(x-old["x"], z-old["z"]) > (18.0 if now<player["combat"]["speed_until"]+.2 else 9.0)*elapsed + 0.85:
                         continue
                     player["seq"] = seq
                     player["last"] = now
@@ -344,6 +352,8 @@ def make_app(html=HTML):
                         p["last"]=now;p["attack_deadline"]=now;room["revision"]+=1
                         await room_event(room,{"type":"respawn","body":combat.public(p),"spawn":[x,y,z,yaw]})
                     p["grenades_pending"]={gid:v for gid,v in p["grenades_pending"].items() if now-v[0]<7}
+                async with room["combat_lock"]:
+                    for event in powerups.tick(room,now):await room_event(room,event)
                 # No identical room snapshots at 50Hz when everyone is idle.
                 if room["revision"] == room["sent_revision"] and stamp - room["last_send"] < 150:
                     continue
@@ -371,6 +381,7 @@ def make_app(html=HTML):
         await asyncio.gather(*(ws.close(code=1001, message=b"Server shutting down") for ws in list(sockets)), return_exceptions=True)
 
     app.router.add_get("/", index)
+    app.router.add_get("/Release_Fire_3D_v0.27.html", index)
     app.router.add_get("/Release_Fire_3D_v0.26.html", index)
     app.router.add_get("/Release_Fire_3D_v0.25.html", index)
     app.router.add_get("/Release_Fire_3D_v0.24.html", index)
@@ -396,7 +407,7 @@ def make_app(html=HTML):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.26 private movement test rooms.")
+    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.27 private movement test rooms.")
     parser.add_argument("--host", default="0.0.0.0", help="Use 127.0.0.1 for this computer only.")
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8765")))
     args = parser.parse_args()

@@ -36,11 +36,11 @@ def blast_damage(seg,dist):
 
 def new_combat(life=1,kills=0,deaths=0):
     return {"life":life,"hp":100.,"damage":[0.]*6,"eyes":[0.,0.],"detached":[],"segment":[0.]*15,
-            "kills":kills,"deaths":deaths,"dead_until":0.,"protected_until":0.,"grenades":3,"scope_start":None,"scope_seq":-1,"mini_start":None,"mini_last":None}
+            "kills":kills,"deaths":deaths,"dead_until":0.,"protected_until":0.,"grenades":3,"shield":0,"rapid_until":0.,"speed_until":0.,"laser":False,"scope_start":None,"scope_seq":-1,"mini_start":None,"mini_last":None}
 
 def public(p):
     c=p["combat"]
-    return {"id":p["state"]["id"], "protectedUntil":round(c["protected_until"]*1000,3), **{k:list(c[k]) if isinstance(c[k],list) else c[k] for k in ("life","hp","damage","eyes","detached","kills","deaths")}}
+    return {"id":p["state"]["id"], "protectedUntil":round(c["protected_until"]*1000,3),"shield":c["shield"],"rapidUntil":c["rapid_until"]*1000,"speedUntil":c["speed_until"]*1000,"laser":c["laser"], **{k:list(c[k]) if isinstance(c[k],list) else c[k] for k in ("life","hp","damage","eyes","detached","kills","deaths")}}
 
 def roster(room):
     return [public(p) for p in room["players"].values()]
@@ -120,6 +120,7 @@ def resolve(room,p,d,now=None):
         if c["hp"]<=0 or d.get("life")!=c["life"] or not valid_origin(p,origin):return None
         if kind=="gun" and weapon in GUNS:
             damage,pellets,cap,delay=GUNS[weapon]
+            if now<c["rapid_until"]:pellets*=2;cap*=2
             if weapon==8:
                 start=c["mini_start"] if c["mini_last"] is not None and now-c["mini_last"]<=.3 else now
                 ramp=min(1,max(0,(now-start)/MINIGUN_RAMP))
@@ -172,6 +173,11 @@ def resolve(room,p,d,now=None):
             allowed=100 if charged_head else min(99.9,allowed+(ceiling-allowed)*charge)
         scale=allowed/total
         if guarded:scale*=.12 if ts["weapon"]==5 else .20
+        if tc["shield"]>0:
+            tc["shield"]=max(0,tc["shield"]-total*scale)
+            for g in gs:g["damage"]=0
+            results.append({"id":ts["id"],"body":public(t),"groups":gs,"shielded":True,"killed":False})
+            continue
         for g in gs:
             seg=g["seg"];region=SEG_REGION[seg]
             if guarded:region=3;seg=8;g["seg"]=seg
