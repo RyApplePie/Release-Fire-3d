@@ -1,7 +1,7 @@
 # Release-Fire-3d
 yet another AI game, this time a shooter
 
-# Release Fire 3D — v0.12 online movement test
+# Release Fire 3D — v0.13 private-room deathmatch
 
 This prototype serves the existing standalone HTML game and a small aiohttp WebSocket relay from a single process.
 
@@ -13,7 +13,7 @@ This prototype serves the existing standalone HTML game and a small aiohttp WebS
 - One web service, one process; `PORT` is read from the host environment.
 - No database or credentials required. Room state lives in memory and is lost when the process restarts.
 
-Open the HTTPS service link, select Multiplayer, and create a room. Share the link and six-character room code with a friend. Remote-player combat is not synchronized yet. This is a private-room testing prototype, not a production competitive shooter or authenticated service. The bundled HTML also works as an offline game.
+Open the HTTPS service link, select Multiplayer, and create a room. Share the link and six-character room code with a friend. Player combat is available. This is a private-room testing prototype, not a production competitive shooter or authenticated service. The bundled HTML also works as an offline game.
 
 Local testing: `python -m pip install -r requirements.txt`, then `python server.py` and open `http://localhost:8765`.
 
@@ -36,5 +36,12 @@ To run the regression checks with a development host on port 18765: `python serv
 - Uses unordered, unretransmitted data channels; direct state takes priority over delayed relay snapshots, with per-peer interpolation clock and RTT.
 - Failed or unavailable direct connections automatically stay on Render relay. Mixed rooms support direct and relay peers simultaneously. While all links are direct the server receives a warm fallback copy at up to 10 Hz.
 - Uses a public STUN endpoint to discover network addresses. Direct peers may learn each other's IP addresses; disable the checkbox before joining to opt out. No TURN service is provisioned, so restrictive networks may need relay fallback.
-- No remote damage or authoritative combat yet.
+- Previous release: no remote damage or authoritative combat.
 - Test signaling/state/fallback: start server at port 18765; run `node rtc_test.cjs`. This exercises the real game code and WebSocket server using mocked browser RTC data channels. Native browser negotiation still needs a device test.
+
+## v0.13 combat
+- Free-for-all, all players are opponents. Rifle, shotgun, pistol, machine pistol, fists, shovel and grenades use existing local hit detection/cover and server-owned health rules.
+- Server validates room membership, life generation, shot limits, damage caps, approximate range and grenade fuse; this is not server-authoritative collision, ammo or anti-cheat. Client hit claims are used for responsiveness.
+- Reliable server combat results are independent of direct WebRTC movement. Hit confirmation, player health/limb effects, blood, ragdolls, detached parts, and kill/death scores synchronize; visuals are locally simulated rather than bit-identical.
+- Three-second automatic respawn with refreshed loadout, healed regions and short spawn protection. Protocol 2 requires all clients to refresh.
+- Run `python combat_rules_test.py` and, with the server running on port 18765, `node combat_test.cjs` for combat regression tests.

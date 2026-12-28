@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.12.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.13.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -46,7 +46,7 @@ function client(name,map='yard'){
   assert(A.run("Math.abs([...net.peers.values()][0].pos[2]-[...net.peers.values()][0].goal[2])<.02"));
   A.run("render()");
   B.run("attackLock=false;fire()");await until(()=>A.run("[...net.peers.values()][0].shots>0"),'remote shot event');
-  assert(A.run("player.body.hp===100"),'remote damage not applied during movement test');
+  assert(A.run("player.body.hp===100"),'the deliberately missed shot causes no player damage');
   await until(()=>A.run("net.ping!==null"),'indicator round-trip time');
   const C=client('Casey','range');clients.push(C);C.elem('netCreate').onclick();
   await until(()=>C.run("online()"),'isolated second room');
@@ -58,7 +58,7 @@ function client(name,map='yard'){
   assert(/not found/i.test(D.elem('netStatus').textContent));
   // Invalid coordinate injection must not reach the other peer.
   const good=A.run("[...net.peers.values()][0].goal[0]");
-  B.run('netSend({type:"state",seq:++net.seq,x:999,y:1.65,z:0,yaw:0,pitch:0,weapon:2,walk:0,aim:0,guard:0,move:"",phase:0,shots:0,ready:true})');
+  B.run('netSend({type:"state",seq:++net.seq,x:999,y:1.65,z:0,yaw:0,pitch:0,weapon:2,walk:0,aim:0,guard:0,move:"",phase:0,shots:0,ready:true,life:1})');
   await sleep(130);assert.equal(A.run("[...net.peers.values()][0].goal[0]"),good);
   B.leave();await until(()=>A.run("net.peers.size===0"),'disconnect propagation');
   assert(B.run("!online()&&targets.length===8&&menu"),'offline restored after leaving');

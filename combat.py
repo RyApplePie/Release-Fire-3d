@@ -1,0 +1,149 @@
+"""Prototype server-owned health, damage rules, scores and respawns.
+Clients report rendered ray intersections; this is not server-authoritative hit detection.
+"""
+import math
+import time
+
+REGIONS = ("head", "torso", "leftArm", "rightArm", "leftLeg", "rightLeg")
+SEG_REGION = (1,0,0,2,3,2,3,2,3,4,5,4,5,4,5)
+GUNS = {0:(14,1,32,.095),1:(7,10,75,.79),2:(12,1,28,.24),3:(9,1,25,.073)}
+MELEE = {"jab":(14,1.25,.37), "hook":(25,1.55,.69), "swing":(31,2,.85), "poke":(19,2.65,.54), "kick":(12,1.72,.69)}
+RESPAWN_SECONDS = 3
+
+def finite(v,a,b):
+    return type(v) in (int,float) and math.isfinite(v) and a <= v <= b
+
+def vec(v):
+    if isinstance(v,list) and len(v)==3 and all(finite(x,-100,100) for x in v):
+        return list(map(float,v))
+    return None
+
+def distance(a,b):
+    return math.dist(a,b)
+
+def position(p):
+    s=p["state"];return [s["x"],s["y"],s["z"]]
+
+def new_combat(life=1,kills=0,deaths=0):
+    return {"life":life,"hp":100.,"damage":[0.]*6,"eyes":[0.,0.],"detached":[],"segment":[0.]*15,
+            "kills":kills,"deaths":deaths,"dead_until":0.,"protected_until":0.,"grenades":3}
+
+def public(p):
+    c=p["combat"]
+    return {"id":p["state"]["id"], **{k:list(c[k]) if isinstance(c[k],list) else c[k] for k in ("life","hp","damage","eyes","detached","kills","deaths")}}
+
+def roster(room):
+    return [public(p) for p in room["players"].values()]
+
+def permit(p,d,now,delay):
+    seq=d.get("attack")
+    if type(seq) is not int or not p["attack_seq"] < seq <= 2**53-1:return False
+    p["attack_seq"]=seq
+    # Allow normal burst delivery after jitter, not arbitrary sustained fire.
+    deadline=p.get("attack_deadline",now)
+    if deadline>now+.13:return False
+    p["attack_deadline"]=max(now-.10,deadline)+delay
+    return True
+
+def valid_origin(p,origin):
+    return origin is not None and distance(origin,position(p))<=3.5
+
+def valid_claims(room,p,claims,origin,limit,reach,blast=False):
+    if not isinstance(claims,list) or len(claims)>8:return []
+    out=[];seen=set();pellets=0
+    for claim in claims:
+        if not isinstance(claim,dict):continue
+        ident=claim.get("id")
+        if not isinstance(ident,str) or ident in seen:continue
+        t=room["players"].get(ident)
+        if not t or (t is p and not blast) or t["combat"]["hp"]<=0 or not t["state"]["ready"]:continue
+        if claim.get("life")!=t["combat"]["life"]:continue
+        if distance(origin,position(t))>reach+(1.4 if blast else 2.5):continue
+        groups=claim.get("groups")
+        if not isinstance(groups,list) or len(groups)>15:continue
+        good=[];segments=set()
+        for g in groups:
+            if not isinstance(g,dict):continue
+            seg=g.get("seg");n=g.get("pellets");pt=vec(g.get("pos"))
+            if type(seg) is not int or not 0<=seg<15 or seg in segments or seg in t["combat"]["detached"]:continue
+            if type(n) is not int or not 1<=n<=limit or pt is None:continue
+            if blast and seg not in (0,2,7,8,13,14):continue
+            if distance(pt,position(t))>3.0 or distance(pt,origin)>reach+.25:continue
+            if not blast and pellets+n>limit:continue
+            left=g.get("left",0)
+            if type(left) is not int or not 0<=left<=n:left=0
+            good.append({"seg":seg,"pellets":n,"pos":pt,"left":left})
+            segments.add(seg);pellets+=n
+        if good:out.append((t,good,claim.get("center") is True));seen.add(ident)
+    return out
+
+def resolve(room,p,d,now=None):
+    now=time.monotonic() if now is None else now
+    c=p["combat"];s=p["state"];kind=d.get("kind");weapon=d.get("weapon")
+    if type(weapon) is not int or not 0<=weapon<=6 or not s["ready"]:return None
+    origin=vec(d.get("origin"));direction=vec(d.get("dir"));move=d.get("move","")
+    if direction is None:return None
+    n=math.sqrt(sum(x*x for x in direction))
+    if not .5<=n<=1.5:return None
+    direction=[x/n for x in direction]
+    blast=kind=="explode" and weapon==6
+    if blast:
+        gid=d.get("gid");pending=p["grenades_pending"].get(gid) if type(gid) is int else None
+        if not pending or not 1.5<=now-pending[0]<=6 or origin is None or distance(origin,pending[1])>28:return None
+        del p["grenades_pending"][gid]
+        groups=valid_claims(room,p,d.get("claims"),origin,1,5.5,True)
+        damage,cap=84,84
+    else:
+        if c["hp"]<=0 or d.get("life")!=c["life"] or not valid_origin(p,origin):return None
+        if kind=="gun" and weapon in GUNS:
+            damage,pellets,cap,delay=GUNS[weapon]
+            if not permit(p,d,now,delay):return None
+            groups=valid_claims(room,p,d.get("claims"),origin,pellets,80)
+        elif kind=="melee" and weapon in (4,5) and move in MELEE and (move=="kick" or (weapon==4 and move in ("jab","hook")) or (weapon==5 and move in ("swing","poke"))):
+            damage,reach,delay=MELEE[move];cap=26 if weapon==4 else 45
+            if not permit(p,d,now,delay):return None
+            groups=valid_claims(room,p,d.get("claims"),origin,1,reach)
+        elif kind=="throw" and weapon==6:
+            if c["grenades"]<=0 or not permit(p,d,now,.8):return None
+            c["grenades"]-=1
+            gid=d["attack"];p["grenades_pending"][gid]=(now,origin)
+            return {"type":"attack","kind":"throw","attacker":s["id"],"weapon":6,"origin":origin,"dir":direction,"gid":gid,"hits":[]}
+        else:return None
+    results=[]
+    for t,gs,center in groups:
+        tc=t["combat"];ts=t["state"]
+        if now<tc["protected_until"]:continue
+        close=kind=="gun" and weapon==1 and center and sum(g["pellets"] for g in gs if g["seg"]==2)>=5 and distance(origin,position(t))<=2.1 and any(g["seg"]==2 and distance(origin,g["pos"])<=1.65 for g in gs)
+        guarded=False
+        if kind=="melee" and ts["weapon"] in (4,5) and ts["guard"]>=.72:
+            dx=origin[0]-ts["x"];dz=origin[2]-ts["z"];length=math.hypot(dx,dz) or 1
+            guarded=(dx*math.sin(ts["yaw"])-dz*math.cos(ts["yaw"]))/length>.42
+        for g in gs:
+            seg=g["seg"]
+            if blast:
+                weight=.39 if seg==0 else .19 if seg==2 else .105
+                g["damage"]=damage*weight*max(0,1-distance(origin,g["pos"])/5.5)
+            else:g["damage"]=damage*g["pellets"]*((1.25 if kind=="melee" else 1.55) if seg==2 else 1 if seg==0 else .85)
+        total=sum(g["damage"] for g in gs)
+        if total<=0:continue
+        scale=(max(100,total) if close else min(total,cap))/total
+        if guarded:scale*=.12 if ts["weapon"]==5 else .20
+        for g in gs:
+            seg=g["seg"];region=SEG_REGION[seg]
+            if guarded:region=3;seg=8;g["seg"]=seg
+            amount=g["damage"]*scale;g["damage"]=round(amount,3)
+            tc["hp"]=max(0,tc["hp"]-amount);tc["damage"][region]=min(100,tc["damage"][region]+amount)
+            tc["segment"][seg]+=amount
+            if seg==2 and kind=="gun":
+                frac=g["left"]/g["pellets"]
+                tc["eyes"][0]=min(100,tc["eyes"][0]+amount*frac);tc["eyes"][1]=min(100,tc["eyes"][1]+amount*(1-frac))
+            threshold=62 if seg==2 else 55
+            if seg not in (0,1) and (seg!=2 or tc["hp"]<=.00001) and tc["segment"][seg]>=threshold and (amount>=25 or tc["segment"][seg]>=threshold*1.35):
+                if seg not in tc["detached"]:tc["detached"].append(seg)
+        killed=tc["hp"]<=.00001
+        if killed:
+            tc["hp"]=0.;tc["deaths"]+=1;tc["dead_until"]=now+RESPAWN_SECONDS
+            if t is not p:c["kills"]+=1
+        results.append({"id":ts["id"],"body":public(t),"groups":gs,"guarded":guarded,"killed":killed,"close":close})
+    return {"type":"attack","kind":kind,"attacker":s["id"],"weapon":weapon,"move":move,"origin":origin,"dir":direction,
+            "gid":d.get("gid") if blast else None,"hits":results,"score":public(p)}
