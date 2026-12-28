@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.15.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.16.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -50,10 +50,14 @@ class MockRTC{
   await until(()=>a.run("rtcAllDirect()")&&b.run("rtcAllDirect()"),"direct mode");
   a.run("play();player.x=1;netTick()");
   await until(()=>b.run("[...net.peers.values()][0].path==='direct'&&[...net.peers.values()][0].ready&&Math.abs([...net.peers.values()][0].goal[0]-1)<.02"),"direct state");
+  // New upper bound permits players jumping from elevated props.
+  a.run("player.y=5.8;netTick()");
+  await until(()=>b.run("Math.abs([...net.peers.values()][0].goal[1]-5.8)<.02"),"elevated direct state");
   // A stale relay snapshot cannot replace the direct position.
   b.run("const remote=[...net.peers.values()][0];const oldState={...remote,x:0};netSnapshot([oldState],net.clock.lastServer+1);");
   assert(b.run("[...net.peers.values()][0].goal[0]===1"));
   await until(()=>a.run("[...rtc.links.values()][0].ping!==null")&&b.run("[...rtc.links.values()][0].ping!==null"),"direct ping");
+  a.run("player.y=1.65;netTick()");
   // Mixed room: old/opted-out client receives relay updates and has no direct link.
   const c=client("C","yard",false);clients.push(c);c.elem("netCode").value=a.run("net.room");c.elem("netJoin").onclick();
   await until(()=>c.run("online()")&&a.run("net.peers.size===2&&!rtcAllDirect()&&rtcLabel().startsWith('MIXED')"),"mixed fallback");

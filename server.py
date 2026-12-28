@@ -1,4 +1,4 @@
-"""Release Fire 3D v0.15 - movement-only room relay, Python 3.10+."""
+"""Release Fire 3D v0.16 - movement-only room relay, Python 3.10+."""
 import argparse
 import asyncio
 import json
@@ -10,25 +10,25 @@ from pathlib import Path
 from aiohttp import web, WSMsgType
 import combat
 
-PROTOCOL = 3
+PROTOCOL = 4
 MAX_PLAYERS = 8
 MAX_ROOMS = 8
 TICK_HZ = 50
 TICK = 1 / TICK_HZ
-VERSION = "0.15"
+VERSION = "0.16"
 MAX_CONNECTIONS = 32
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 # Authored, collision-tested map spawn pads: x, eye height, z, inward yaw.
 MAPS = {
     "yard": {
-        "bounds": (-29.25, 29.25, -19.25, 19.25, 5.55),
+        "bounds": (-29.25, 29.25, -19.25, 19.25, 7.0),
         "spawns": [(0,1.65,16.5,0), (0,1.65,-16.5,math.pi),
                    (-17,1.65,-9,1.0), (17,1.65,9,-2.0),
                    (-17,1.65,9,1.0), (17,1.65,-9,-2.0),
                    (-24,4.05,0,math.pi/2), (24,4.05,0,-math.pi/2)],
     },
     "range": {
-        "bounds": (-17.2, 17.2, -39.2, 11.2, 3.1),
+        "bounds": (-17.2, 17.2, -39.2, 11.2, 5.9),
         "spawns": [(0,1.65,7.5,0), (0,1.65,-37.5,math.pi),
                    (-15,1.65,-29,1.0), (15,1.65,-34,-1.5),
                    (-15,1.65,-3,1.0), (15,1.65,5,-1.5),
@@ -46,7 +46,7 @@ def choose_spawn(room, player=None):
         return (distance, pad != (player or {}).get("last_spawn"))
     return max(pads, key=score)
 
-HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.15.html")
+HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.16.html")
 PACKED_KEYS = ("id", "name", "x", "y", "z", "yaw", "pitch", "weapon", "walk", "aim", "guard", "move", "phase", "shots", "ready", "t", "life")
 MOVE_NAMES = {"", "jab", "hook", "swing", "poke", "kick", "throw"}
 
@@ -121,7 +121,7 @@ def make_app(html=HTML):
 
     async def index(request):
         if not html.is_file():
-            return web.Response(status=404, text="Keep Release_Fire_3D_v0.15.html next to server.py.")
+            return web.Response(status=404, text="Keep Release_Fire_3D_v0.16.html next to server.py.")
         return web.FileResponse(html, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "SAMEORIGIN"})
 
     async def health(request):
@@ -163,7 +163,7 @@ def make_app(html=HTML):
             try:
                 data = json.loads(first.data)
                 if not isinstance(data, dict) or data.get("v") != PROTOCOL:
-                    raise ValueError("Incompatible client version. Use v0.15.")
+                    raise ValueError("Incompatible client version. Use v0.16.")
                 kind = data.get("type")
                 name = player_name(data.get("name"))
                 if kind == "create":
@@ -357,6 +357,7 @@ def make_app(html=HTML):
         await asyncio.gather(*(ws.close(code=1001, message=b"Server shutting down") for ws in list(sockets)), return_exceptions=True)
 
     app.router.add_get("/", index)
+    app.router.add_get("/Release_Fire_3D_v0.16.html", index)
     app.router.add_get("/Release_Fire_3D_v0.15.html", index)
     app.router.add_get("/Release_Fire_3D_v0.14.html", index)
     app.router.add_get("/Release_Fire_3D_v0.13.html", index)
@@ -371,7 +372,7 @@ def make_app(html=HTML):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.15 private movement test rooms.")
+    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.16 private movement test rooms.")
     parser.add_argument("--host", default="0.0.0.0", help="Use 127.0.0.1 for this computer only.")
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8765")))
     args = parser.parse_args()

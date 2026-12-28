@@ -56,3 +56,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Live room leaderboard sorted by kills, then fewer deaths; counts survive respawns and reset when leaving the room. No persistent global ranking.
 - The reliable combat protocol is now 3; movement packet format and WebRTC routing are unchanged. Refresh all clients after deployment.
 - Tests: `node spawn_layout_test.cjs`, `python combat_rules_test.py`, and `node combat_test.cjs` / `node direct_combat_test.cjs` with a local server on port 18765. Death-camera, shield and leaderboard checks use the actual game script in a simulated browser; native WebRTC and visual checks remain device tests.
+
+## v0.16 solid object collision
+- Solid box and cylinder tops now support the player using a swept vertical landing test. Walking off an edge causes a normal fall, and jumping from a prop top works.
+- Uses the same player footprint for side collision and support, with a spatial grid for nearby colliders. Taller objects still block you from the side; short steps and stairs remain climbable. Jump strength is unchanged.
+- Range barrels and counter tops have solid collision; crate caps align with their collider. The multiplayer relay and direct movement accept the higher valid player heights.
+- Protocol 4 keeps players on the same collision version. Refresh all clients.
+- Run `node object_collision_test.cjs` for landing, walking, jumping, side-blocking, stair, ledge and ceiling tests. Existing network and combat tests continue to cover multiplayer.
