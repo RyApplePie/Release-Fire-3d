@@ -1,4 +1,4 @@
-"""Release Fire 3D v0.11 - movement-only room relay, Python 3.10+."""
+"""Release Fire 3D v0.12 - movement-only room relay, Python 3.10+."""
 import argparse
 import asyncio
 import json
@@ -14,7 +14,7 @@ MAX_PLAYERS = 8
 MAX_ROOMS = 8
 TICK_HZ = 50
 TICK = 1 / TICK_HZ
-VERSION = "0.11"
+VERSION = "0.12"
 MAX_CONNECTIONS = 32
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 MAPS = {
@@ -31,7 +31,7 @@ MAPS = {
                    (-2, 2.2, math.pi), (2, 2.2, math.pi)],
     },
 }
-HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.11.html")
+HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.12.html")
 PACKED_KEYS = ("id", "name", "x", "y", "z", "yaw", "pitch", "weapon", "walk", "aim", "guard", "move", "phase", "shots", "ready", "t")
 MOVE_NAMES = {"", "jab", "hook", "swing", "poke", "kick", "throw"}
 
@@ -58,6 +58,10 @@ def snapshot(room):
 def packed_snapshot(players):
     # Positional arrays drop repeated field names. Preserve exact validated data.
     return [[p[k] for k in PACKED_KEYS] for p in players]
+
+
+def rtc_peers(room):
+    return [pid for pid, p in room["players"].items() if p["p2p"]]
 
 
 def server_time():
@@ -97,7 +101,7 @@ def make_app(html=HTML):
 
     async def index(request):
         if not html.is_file():
-            return web.Response(status=404, text="Keep Release_Fire_3D_v0.11.html next to server.py.")
+            return web.Response(status=404, text="Keep Release_Fire_3D_v0.12.html next to server.py.")
         return web.FileResponse(html, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "SAMEORIGIN"})
 
     async def health(request):
@@ -123,7 +127,7 @@ def make_app(html=HTML):
         origin = request.headers.get("Origin")
         if origin not in (None, "null", f"http://{request.host}", f"https://{request.host}"):
             raise web.HTTPForbidden(text="Open the game from the host URL or local HTML file.")
-        ws = web.WebSocketResponse(max_msg_size=4096, heartbeat=15, autoping=True, compress=False, timeout=2)
+        ws = web.WebSocketResponse(max_msg_size=16384, heartbeat=15, autoping=True, compress=False, timeout=2)
         await ws.prepare(request)
         sockets.add(ws)
         room = None
@@ -139,7 +143,7 @@ def make_app(html=HTML):
             try:
                 data = json.loads(first.data)
                 if not isinstance(data, dict) or data.get("v") != PROTOCOL:
-                    raise ValueError("Incompatible client version. Use v0.11.")
+                    raise ValueError("Incompatible client version. Use v0.12.")
                 kind = data.get("type")
                 name = player_name(data.get("name"))
                 if kind == "create":
@@ -167,11 +171,11 @@ def make_app(html=HTML):
                 initial = {"id": ident, "name": name, "x": x, "y": 1.65, "z": z, "yaw": yaw, "pitch": 0,
                            "weapon": 0, "walk": 0, "aim": 0, "guard": 0, "move": "", "phase": 0, "shots": 0,
                            "ready": False, "t": server_time()}
-                player = {"ws": ws, "state": initial, "slot": slot, "seq": -1, "last": time.monotonic(), "outbox": asyncio.Queue(maxsize=1), "compact": data.get("compact") is True}
+                player = {"ws": ws, "state": initial, "slot": slot, "seq": -1, "last": time.monotonic(), "outbox": asyncio.Queue(maxsize=1), "compact": data.get("compact") is True, "p2p": data.get("p2p") is True, "signal_times": []}
                 room["players"][ident] = player
                 room["revision"] += 1
                 await send(ws, {"type": "welcome", "v": PROTOCOL, "room": room["code"], "id": ident,
-                                "map": room["map"], "spawn": [x, 1.65, z, yaw], "players": snapshot(room), "t": server_time()})
+                                "map": room["map"], "spawn": [x, 1.65, z, yaw], "players": snapshot(room), "t": server_time(), "rtcPeers": rtc_peers(room)})
                 writer = asyncio.create_task(snapshot_writer(ws, player["outbox"]))
             except (ValueError, TypeError, KeyError, StopIteration, RecursionError) as exc:
                 await send(ws, {"type": "error", "message": str(exc)[:160]})
@@ -196,6 +200,27 @@ def make_app(html=HTML):
                     if d.get("type") == "ping":
                         stamp = number(d.get("stamp"), 0, 10**15)
                         await send(ws, {"type": "pong", "stamp": stamp})
+                        continue
+                    if d.get("type") == "signal":
+                        # Only consenting members of the same private room can exchange SDP.
+                        target = d.get("to")
+                        desc = d.get("description")
+                        if not player["p2p"] or not isinstance(target, str) or target == player["state"]["id"]:
+                            continue
+                        recipient = room["players"].get(target)
+                        if not recipient or not recipient["p2p"] or not isinstance(desc, dict):
+                            continue
+                        kind, sdp = desc.get("type"), desc.get("sdp")
+                        if kind not in ("offer", "answer") or not isinstance(sdp, str) or not 1 <= len(sdp) <= 12000:
+                            continue
+                        if (kind == "offer") != (player["state"]["id"] < target):
+                            continue
+                        recent = player["signal_times"]
+                        recent[:] = [t for t in recent if now - t < 10]
+                        if len(recent) >= 16:
+                            continue
+                        recent.append(now)
+                        await send(recipient["ws"], {"type": "signal", "from": player["state"]["id"], "description": {"type": kind, "sdp": sdp}})
                         continue
                     if d.get("type") != "state":
                         continue
@@ -271,7 +296,7 @@ def make_app(html=HTML):
                 for p in list(room["players"].values()):
                     compact = p["compact"]
                     if compact not in payloads:
-                        data = {"type": "snapshot", "t": stamp, "players": packed_snapshot(players) if compact else players}
+                        data = {"type": "snapshot", "t": stamp, "players": packed_snapshot(players) if compact else players, "rtcPeers": rtc_peers(room)}
                         if compact:
                             data["compact"] = 1
                         payloads[compact] = encode(data)
@@ -288,6 +313,7 @@ def make_app(html=HTML):
         await asyncio.gather(*(ws.close(code=1001, message=b"Server shutting down") for ws in list(sockets)), return_exceptions=True)
 
     app.router.add_get("/", index)
+    app.router.add_get("/Release_Fire_3D_v0.12.html", index)
     app.router.add_get("/Release_Fire_3D_v0.11.html", index)
     app.router.add_get("/Release_Fire_3D_v0.10.html", index)
     app.router.add_get("/Release_Fire_3D_v0.9.html", index) # old bookmark
@@ -298,7 +324,7 @@ def make_app(html=HTML):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.11 private movement test rooms.")
+    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.12 private movement test rooms.")
     parser.add_argument("--host", default="0.0.0.0", help="Use 127.0.0.1 for this computer only.")
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8765")))
     args = parser.parse_args()

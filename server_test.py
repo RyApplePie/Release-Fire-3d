@@ -7,10 +7,10 @@ async def main():
  async with aiohttp.ClientSession() as s:
   base='http://127.0.0.1:18765'
   async with s.get(base+'/') as r:
-   assert r.status==200 and await r.read()==Path('Release_Fire_3D_v0.11.html').read_bytes()
+   assert r.status==200 and await r.read()==Path('Release_Fire_3D_v0.12.html').read_bytes()
   async with s.get(base+'/health') as r:
    h=await r.json()
-   assert h['version']=='0.11' and h['tick_hz']==50
+   assert h['version']=='0.12' and h['tick_hz']==50
   try:
    await s.ws_connect(base+'/ws',origin='https://unrelated.example')
   except aiohttp.WSServerHandshakeError as e:
@@ -80,6 +80,21 @@ async def main():
    latest=next(p for p in active[-1]['players'] if p[0]==welcome['id'])
    assert latest[2]>1.1,latest
    print(f'Idle: {len(idle)} snapshots in ~0.4s; active: {len(active)} snapshots in ~1.1s. Mixed clients correctly receive movement.')
+   # A second consenting peer in a new room cannot receive signals from the first.
+   isolated=await s.ws_connect(base+'/ws',origin=base);members.append(isolated)
+   await isolated.send_json({'v':1,'type':'create','name':'Isolated','map':'range','p2p':True})
+   other=await recv_type(isolated,'welcome')
+   await compact_client.send_json({'type':'signal','to':other['id'],'description':{'type':'offer','sdp':'test'}})
+   await compact_client.send_json({'type':'signal','to':welcome['id'],'description':{'type':'offer','sdp':'test'}})
+   async def no_signal(ws):
+    until=time.monotonic()+.4
+    while time.monotonic()<until:
+     try:
+      m=await asyncio.wait_for(ws.receive_json(),.12)
+      assert m.get('type')!='signal','cross-room / opted-out signaling must not be delivered'
+     except asyncio.TimeoutError:pass
+   await asyncio.gather(no_signal(isolated),no_signal(a))
+   print('Passed cross-room and non-consenting peer signal rejection.')
   finally:
    await asyncio.gather(*(w.close() for w in members),return_exceptions=True)
 asyncio.run(main())

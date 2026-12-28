@@ -1,7 +1,7 @@
 # Release-Fire-3d
 yet another AI game, this time a shooter
 
-# Release Fire 3D — v0.11 online movement test
+# Release Fire 3D — v0.12 online movement test
 
 This prototype serves the existing standalone HTML game and a small aiohttp WebSocket relay from a single process.
 
@@ -30,3 +30,11 @@ To run the regression checks with a development host on port 18765: `python serv
 - Compact snapshot format negotiated by newer clients; previous protocol-v1 HTML clients continue to receive object snapshots.
 - Adaptive movement interpolation starts at 34 ms (previously 52 ms), extends under jitter, and extrapolates for at most 40 ms.
 - Conservative frustum culling for remote characters and fountain spray; adaptive graphics optional in the menu. The latter lowers render resolution when FPS stays low and restores quality when stable.
+
+## v0.12 WebRTC direct movement
+- Both players must leave Direct connections enabled when joining. Room membership and signaling still use the Render WebSocket.
+- Uses unordered, unretransmitted data channels; direct state takes priority over delayed relay snapshots, with per-peer interpolation clock and RTT.
+- Failed or unavailable direct connections automatically stay on Render relay. Mixed rooms support direct and relay peers simultaneously. While all links are direct the server receives a warm fallback copy at up to 10 Hz.
+- Uses a public STUN endpoint to discover network addresses. Direct peers may learn each other's IP addresses; disable the checkbox before joining to opt out. No TURN service is provisioned, so restrictive networks may need relay fallback.
+- No remote damage or authoritative combat yet.
+- Test signaling/state/fallback: start server at port 18765; run `node rtc_test.cjs`. This exercises the real game code and WebSocket server using mocked browser RTC data channels. Native browser negotiation still needs a device test.
