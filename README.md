@@ -94,3 +94,9 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Hold Ctrl or toggle C to crouch; touch has a CROUCH toggle. Camera lowers 0.65 m, movement is 55% of walking speed, sprint/jump are disabled while crouched, and standing is blocked under low ceilings. Feet remain on the same supported surface; weapon damage and accuracy are unchanged.
 - Bent-leg remote poses, lowered weapons, raycast hitboxes and grenade/self-hit geometry share stance. Server snapshots and direct movement carry a crouched flag; respawns reset stance. Protocol 8 requires a client refresh.
 - Run `node crouch_test.cjs`, `node crossfire_test.cjs`, and `node crossfire_room_test.cjs` plus `node rtc_test.cjs` with a local server for stance and regression coverage.
+
+## v0.22 Crossfire wall materials
+- Original seamless concrete and timber raster textures generated in the standalone HTML, uploaded once as two 256 × 256 mipmapped textures. No downloads, external assets or additional geometry.
+- Weathered concrete, aggregate, pitting, discoloration and fine cracking on solid cover; panel seams and formwork tie marks on the bunker and outer walls; timber grain and exposed earth detail on trench faces.
+- Existing sandbags, ground layout, collision, spawn pads, weapon balance and networking protocol 8 unchanged.
+- Run `node materials_test.cjs` to check deterministic textures, material isolation and exact geometry preservation against v0.21.
