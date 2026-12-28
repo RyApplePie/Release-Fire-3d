@@ -114,3 +114,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Bot deaths use existing ragdolls, injury and gib effects. Bots respawn after four seconds; the player respawns after three seconds with fresh equipment and two seconds of protection from bot fire. HUD shows kills and deaths. F restarts the skirmish.
 - AI simulation is local only. Online rooms remain human-only and protocol 9 is unchanged. Use the live service or standalone HTML.
 - Run `node bots_test.cjs` and, with a local server on port 18765, `node bots_room_test.cjs`.
+
+## v0.25 First-person weapon animations
+- Weapon-specific firing impulses and recovery, animated rifle charging handle, pistol slides, shotgun pump and support hand, and sniper bolt and firing hand.
+- Staged detachable magazine reloads on the rifle, pistol, machine pistol and sniper; repeated visible shell insertion on the shotgun and a moving ammo drum on the minigun. Support hands follow the animated parts.
+- Outgoing weapon lowers before the incoming weapon raises, with directional mouse-look sway, subtle breathing, sprint lowering and landing movement. Minigun barrels accelerate and coast down visually.
+- Short-lived ejected cases and scaled muzzle flashes. Animation is cosmetic: original fire rates, damage, aim, ammo/reload duration, movement rules, grenade release and network protocol 9 remain unchanged. Sniper bolt movement is visible while unscoped.
+- Run `node weapon_animation_test.cjs` for viewmodel and gameplay timing checks, plus `node heavy_weapons_test.cjs` and the usual multiplayer tests.
