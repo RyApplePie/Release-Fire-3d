@@ -25,7 +25,7 @@ def distance(a,b):
     return math.dist(a,b)
 
 def position(p):
-    s=p["state"];return [s["x"],s["y"],s["z"]]
+    s=p["state"];return [s["x"],s["y"]-(.65 if s.get("crouched") else 0),s["z"]]
 
 def new_combat(life=1,kills=0,deaths=0):
     return {"life":life,"hp":100.,"damage":[0.]*6,"eyes":[0.,0.],"detached":[],"segment":[0.]*15,

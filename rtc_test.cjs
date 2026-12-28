@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.20.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.21.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -50,6 +50,10 @@ class MockRTC{
   await until(()=>a.run("rtcAllDirect()")&&b.run("rtcAllDirect()"),"direct mode");
   a.run("play();player.x=1;netTick()");
   await until(()=>b.run("[...net.peers.values()][0].path==='direct'&&[...net.peers.values()][0].ready&&Math.abs([...net.peers.values()][0].goal[0]-1)<.02"),"direct state");
+  a.run("setCrouch(true);netTick()");
+  await until(()=>b.run("[...net.peers.values()][0].path==='direct'&&[...net.peers.values()][0].crouched"),"direct crouch");
+  a.run("setCrouch(false);netTick()");
+  await until(()=>b.run("[...net.peers.values()][0].crouched===false"),"direct stand");
   // New upper bound permits players jumping from elevated props.
   a.run("player.y=5.8;netTick()");
   await until(()=>b.run("Math.abs([...net.peers.values()][0].goal[1]-5.8)<.02"),"elevated direct state");

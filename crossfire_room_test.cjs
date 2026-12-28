@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.20.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.21.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -40,8 +40,16 @@ function client(name,map='yard'){
    }
    await until(()=>A.run(`(()=>{let p=[...net.peers.values()][0].goal;return Math.abs(p[0]-(${x}))<.01&&Math.abs(p[1]-(${y}))<.01&&Math.abs(p[2]-(${z}))<.01})()`),"replication at height "+y);
   }
+  await until(()=>A.run("tickPeers(1/60);Math.abs([...net.peers.values()][0].pos[1]-6.15)<.01"),"interpolated roof pose");
+  assert(A.run("raycast(V(0,6.32,2.8),V(0,0,-1)).seg===2"),"standing head hit");
+  B.run("setCrouch(true);netTick()");
+  await until(()=>A.run("tickPeers(1/60);[...net.peers.values()][0].visCrouch"),"relay crouch stance");
+  assert(A.run("!raycast(V(0,6.32,2.8),V(0,0,-1)).target"),"standing-height shot misses crouched head");
+  assert(A.run("raycast(V(0,5.67,2.8),V(0,0,-1)).seg===2"),"lowered head shot hits crouched player");
+  B.run("setCrouch(false);netTick()");
+  await until(()=>A.run("tickPeers(1/60);![...net.peers.values()][0].visCrouch"),"relay stand stance");
   B.leave();await until(()=>A.run("net.peers.size===0"),"leave");
   assert(B.run("mapKey==='crossfire'&&targets.length===8&&!online()"));
-  console.log("Crossfire room creation, locked map, eight spawns, trench/bridge/roof replication and offline restoration passed.");
+  console.log("Crossfire room creation, locked map, eight spawns, trench/bridge/roof replication, crouched/standing hitboxes and offline restoration passed.");
  }finally{A.leave();B.leave()}
 })().catch(e=>{console.error(e);process.exitCode=1});

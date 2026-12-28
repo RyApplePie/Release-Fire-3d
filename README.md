@@ -88,3 +88,9 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Central cross-shaped bunker roof 2.4 m above the upper ground, accessible by two staircases. Staggered concrete walls and sandbag barricades in the middle, outer lanes and trenches interrupt sightlines while keeping routes open.
 - Eight validated multiplayer spawn pads, offline practice targets, overcast lighting, muddy terrain and two walkable shell craters. Server locks room map for joining players. Protocol 7 requires refreshing all clients.
 - Run `node crossfire_test.cjs` for geometry, traversal and line-of-sight tests; `node crossfire_room_test.cjs` with local server on port 18765 for map selection and movement replication.
+
+## v0.21 Crouching and Crossfire cover
+- Four tall concrete barriers and four 1.50 m sandbag emplacements around the bunker. The central staircases and bridge approaches remain open.
+- Hold Ctrl or toggle C to crouch; touch has a CROUCH toggle. Camera lowers 0.65 m, movement is 55% of walking speed, sprint/jump are disabled while crouched, and standing is blocked under low ceilings. Feet remain on the same supported surface; weapon damage and accuracy are unchanged.
+- Bent-leg remote poses, lowered weapons, raycast hitboxes and grenade/self-hit geometry share stance. Server snapshots and direct movement carry a crouched flag; respawns reset stance. Protocol 8 requires a client refresh.
+- Run `node crouch_test.cjs`, `node crossfire_test.cjs`, and `node crossfire_room_test.cjs` plus `node rtc_test.cjs` with a local server for stance and regression coverage.

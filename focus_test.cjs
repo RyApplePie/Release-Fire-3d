@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const code=fs.readFileSync('Release_Fire_3D_v0.20.html','utf8').split('<script>\n')[1].split('\n</script>')[0];
+const code=fs.readFileSync('Release_Fire_3D_v0.21.html','utf8').split('<script>\n')[1].split('\n</script>')[0];
 const listeners={doc:{},win:{},canvas:{}},elements={};
 const gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true},{get:(o,k)=>k in o?o[k]:(typeof k==="string"&&k.toUpperCase()===k?0:(...args)=>({}))});
 let focused=true,captures=0;
@@ -10,10 +10,18 @@ const run=s=>vm.runInContext(s,ctx),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
  run(code);run('play();keys.KeyW=true;fireHeld=true;aimHeld=true;moveStick=V(.5,0,0)');
  assert(run('!menu&&wasLocked'));
+ const kd=(code,repeat=false)=>listeners.doc.keydown({code,repeat,preventDefault(){}});
+ const ku=code=>listeners.doc.keyup({code});
+ kd("KeyC");assert(run("player.crouched&&crouchToggle"));
+ kd("KeyC",true);assert(run("player.crouched"));ku("KeyC");
+ kd("KeyC");assert(run("!player.crouched&&!crouchToggle"));ku("KeyC");
+ kd("ControlLeft");run("updateCrouch()");assert(run("player.crouched"));
+ ku("ControlLeft");run("updateCrouch()");assert(run("!player.crouched"));
+ kd("KeyC");assert(run("player.crouched"));
  // Chromium-style unlock BEFORE window blur.
  doc.pointerLockElement=null;listeners.doc.pointerlockchange();
  focused=false;listeners.win.blur();
- await sleep(250);assert(run('!menu&&!fireHeld&&!aimHeld&&!keys.KeyW&&len(moveStick)===0'));
+ await sleep(250);assert(run('!menu&&!fireHeld&&!aimHeld&&!keys.KeyW&&!player.crouched&&!crouchToggle&&len(moveStick)===0'));
  focused=true;listeners.win.focus();const ammo=run('inventory[current].ammo');
  listeners.canvas.mousedown({button:0,preventDefault(){}});
  assert(run('wasLocked&&!menu'));assert.equal(run('inventory[current].ammo'),ammo);assert(captures>=2);
