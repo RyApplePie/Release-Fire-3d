@@ -82,3 +82,9 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Fully charged sniper damage now depends on hit location: 100 on the head, 80 on the torso and 68 on other segments. Partial charge interpolates to those limits; only a fully charged headshot can eliminate a full-health opponent in one hit. Scope duration is still three seconds.
 - Minigun ramps to the same 24 rounds/sec in 2.2 seconds instead of 1.8. Base spread decreases linearly from .145 to .055 as spin increases, and the crosshair follows the tighter spread. The original movement penalty and damage are unchanged.
 - Client and server share the new damage and ramp rules. Protocol 6 requires all connected clients to refresh.
+
+## v0.20 Crossfire
+- New 68 × 44 m outdoor battlefield. Two six-metre-wide, 2.1 m-deep trenches with end stairs and inner-bank exits; three walkable bridges per trench.
+- Central cross-shaped bunker roof 2.4 m above the upper ground, accessible by two staircases. Staggered concrete walls and sandbag barricades in the middle, outer lanes and trenches interrupt sightlines while keeping routes open.
+- Eight validated multiplayer spawn pads, offline practice targets, overcast lighting, muddy terrain and two walkable shell craters. Server locks room map for joining players. Protocol 7 requires refreshing all clients.
+- Run `node crossfire_test.cjs` for geometry, traversal and line-of-sight tests; `node crossfire_room_test.cjs` with local server on port 18765 for map selection and movement replication.
