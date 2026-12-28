@@ -149,3 +149,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Separate stance and swing phases, distance/speed-driven cadence, knee bend solved with two-bone IK, bounded foot reach, hip bob/sway, upper-body lean and counter-swing, and held weapons following the upper body. First-person weapon bob uses actual locomotion rather than just input; the player controller, camera aiming and movement speeds are unchanged.
 - Existing melee/weapon poses and regional hit reaction springs layer on the locomotion pose. Rendered hitboxes follow the animated geometry. Death ragdolls inherit the current pose.
 - Remote movement is inferred from interpolated positions, not extra packets; animation phase is client-side. No protocol change (10). Crouch clearance still changes immediately for gameplay; foot contacts are approximate on uneven geometry, not terrain-locked IK.
+
+## v0.30 Third-person weapon handling and multiplayer colours
+
+- Animated hip/ADS transitions, individual gun recoil, shotgun pump, sniper bolt, reload hand movement and visible magazine handling, weapon lowering/raising and outgoing/incoming weapon models. Bots use the same gun poses. Melee strike, guard, kick and shovel poses layer over locomotion and regional hit reactions.
+- Pick one of eight clothing/headband colours before creating or joining a room. The relay stores the selection for the room membership; it remains on ragdolls, detached parts and respawns. Spawn protection has a separate ground marker.
+- Cosmetic reload and switch phase are bundled with the existing movement snapshots and direct channel. No additional message cadence or changes to weapon damage, reload speed or fire rate. Protocol 11 requires all clients to refresh.
+- Tests: `node handling_test.cjs` and `node handling_room_test.cjs` (latter requires local host).
