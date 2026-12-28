@@ -107,3 +107,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - A lethal blast within 2.25 metres of an exposed body sample detaches the head and limb segments, each with independent outward momentum and continuing blood drips; the death camera follows the remaining torso. More distant deaths use normal ragdolls.
 - Combat protocol 9; refresh every client. Server owns damage, gib state and kill scores; hit visibility remains client-side as before.
 - Run `node grenade_test.cjs` and `python combat_rules_test.py`, plus `node grenade_multiplayer_test.cjs` with the local server on port 18765.
+
+## v0.24 Offline bot skirmish
+- Choose **Bot skirmish** from the offline mode selector. Configure 1, 2, 3, 4 or 6 AI opponents and Easy, Normal or Hard difficulty. Target practice remains the default and retains its original controls.
+- Bots have rifle, pistol, shotgun or machine pistol loadouts, finite magazines, reload times, reaction delays, injury penalties, line-of-sight checks, strafing and collision-aware pathfinding with multiple floor elevations. They seek nearby cover when hurt or reloading. All bots oppose the human player; this is not bot-versus-bot free-for-all.
+- Bot deaths use existing ragdolls, injury and gib effects. Bots respawn after four seconds; the player respawns after three seconds with fresh equipment and two seconds of protection from bot fire. HUD shows kills and deaths. F restarts the skirmish.
+- AI simulation is local only. Online rooms remain human-only and protocol 9 is unchanged. Use the live service or standalone HTML.
+- Run `node bots_test.cjs` and, with a local server on port 18765, `node bots_room_test.cjs`.
