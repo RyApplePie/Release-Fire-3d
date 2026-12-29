@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.35.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.36.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -56,4 +56,12 @@ run("botNav=botBuildNav()");
 for(const [a,b] of [[[-37,3.3,-18],[-27,6.3,-20]],[[-42.2,3.3,26],[-20,0,26]],[[-20,0,26],[25,0,26]],[[25,0,26],[42,3.3,25]]]){
  const r=run(`(()=>{const a=botNearest(...${JSON.stringify(a.map((v,i)=>i===1?v:v*k))}),b=botNearest(...${JSON.stringify(b.map((v,i)=>i===1?v:v*k))}),p=botPath(a,b);return {a:!!a,b:!!b,ok:!!b&&p.at(-1)===b,n:p.length}})()`);console.log("Bot route",a,b,r);assert(r.ok,"bot route");
 }
-console.log("City traversal, entrances, windows, tunnel, power pads, surfaces and AI routes passed.");
+
+assert(run(`decor.filter(p=>["#171e34","#202941","#ffd277","#80bce8"].includes(p.col)).every(p=>Math.abs(p.c[0])-p.s[0]/2>48.32*.9+2.0||Math.abs(p.c[2])-p.s[2]/2>33.32*.9+2.0)`),"all skyline towers and windows are clear of the arena");
+assert(run(`playerCollision(31.5,13*.9,1.65,false) && !playerCollision(31.5,19.35,1.65,false) && !playerCollision(21.6,19.8,1.65,false)`),"removed basement space is solid, relocated pickup and main room are clear");
+assert(run(`playerCollision(31.5,13*.9,1.65,false)&&!playerCollision(31.5,13*.9,4.95,false)`),"street-level main building remains playable");
+const counts=JSON.parse(run(`JSON.stringify(cityShelters.map(([a,b,c,d])=>decor.filter(p=>p.col==="#edbd69"&&p.c[0]>=a-.2&&p.c[0]<=b+.2&&p.c[2]>=c-.2&&p.c[2]<=d+.2).length))`));
+console.log("Visible playable-building window counts:",counts);
+assert.deepStrictEqual(counts,[10,9,8,3,13],"each building retains approximately half its previous windows");
+console.log("City traversal, entrances, windows, tunnel, skyline clearance, reduced basement, power pads, surfaces and AI routes passed.");
+

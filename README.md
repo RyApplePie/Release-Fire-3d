@@ -191,3 +191,9 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - City is scaled to 90% of its previous width and depth (86.4 x 59.4m footprint, down 19% in area). Heights, layout, player size, stair access and underground routes are preserved.
 - Clean tile paving, muted navy facades, colorful block-shaped vehicles, yellow road accents, warm/cool window lights, distant towers, rain and animated puddle ripples. Rain is a single depth-tested batch and does not enter covered buildings or the basement.
 - Protocol 12 ensures clients with the old City geometry cannot join mismatched rooms; refresh to v0.35 for multiplayer.
+
+## v0.36 City — geometry refinements
+- Skyline towers and their light panes now have clearance outside the entire arena boundary, including all four corners.
+- Playable-building window count reduced from 87 to 43, with all existing doors retained; background window density also halved.
+- Main basement reduced from 28 x 21 to 27 x 11 design metres before the map's 90% scaling (49.5% less floor area). Both staircases and tunnel retained. Basement furniture, lighting and pickup pad repositioned.
+- Protocol 13 requires matching geometry; refresh all multiplayer clients.
