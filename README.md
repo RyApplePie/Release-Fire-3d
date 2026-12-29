@@ -197,3 +197,11 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Playable-building window count reduced from 87 to 43, with all existing doors retained; background window density also halved.
 - Main basement reduced from 28 x 21 to 27 x 11 design metres before the map's 90% scaling (49.5% less floor area). Both staircases and tunnel retained. Basement furniture, lighting and pickup pad repositioned.
 - Protocol 13 requires matching geometry; refresh all multiplayer clients.
+
+## v0.37 — weapon expansion
+- Rocket Launcher: swept projectile, 5.2m splash, direct-hit bonus and lethal direct-hit gib; reduced self damage and upward rocket jump. Low-health rocket jumps can gib the shooter.
+- Crossbow: fast swept bolt, entire arm/leg disabled on hit, lethal headshots detach the head and pin it when a surface is behind the target.
+- Revolver: 6 rounds, slower reload, G (or mobile FLIP) plays a cosmetic spin.
+- Baseball Bat: swing and heavy swing with high knockback; Knife: quick slash and thrust. Both retain directional block and kick.
+- Molotov: glass projectile and 6.6s fire zone, with repeated damage and a short stagger/flail before ragdoll on fire death.
+- Protocol 14; all clients need the new release. Projectile launches and impacts are relayed, with host-owned health and validation of impact tokens and damage. As before, client hit detection is not authoritative anti-cheat.
