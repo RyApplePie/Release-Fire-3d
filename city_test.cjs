@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.34.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.35.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -25,10 +25,10 @@ function client(name,map='yard'){
 
 
 const c=client("City validation","city"),run=c.run;
-const setup=(x,z,y)=>run(`player.x=${x};player.z=${z};player.y=${y};player.vy=0;player.body=newBody();resetCrouch()`);
-const walk=(dx,dz,n)=>run(`for(let i=0;i<${n};i++){movePlayer(${dx},${dz});updateVertical(1/120,false)}`);
+const k=.9,setup=(x,z,y)=>run(`player.x=${x*k};player.z=${z*k};player.y=${y};player.vy=0;player.body=newBody();resetCrouch()`);
+const walk=(dx,dz,n)=>run(`for(let i=0;i<${n};i++){movePlayer(${dx*k},${dz*k});updateVertical(1/120,false)}`);
 const fall=()=>run("for(let i=0;i<180;i++)updateVertical(1/120,false)");
-const pos=()=>JSON.parse(run("JSON.stringify([player.x,player.y-EYE_HEIGHT,player.z])"));
+const pos=()=>JSON.parse(run("JSON.stringify([player.x,player.y-EYE_HEIGHT,player.z])")).map((v,i)=>i===1?v:v/k);
 function near(v,w,label){assert(Math.abs(v-w)<.015,label+": expected "+w+" got "+v)}
 for(const [x,z] of [[-41,-27],[20,-27],[-27,7],[16,9]]){
  setup(x+.75,z+2.65,4.95);walk(.025,0,480);
@@ -41,17 +41,19 @@ walk(0,.025,40);walk(-.025,0,2860);fall();console.log("Tunnel to annex",pos());n
 setup(-40.6,26,4.95);walk(.025,0,500);fall();near(pos()[1],0,"annex descent");walk(.025,0,2300);console.log("Tunnel to main",pos());assert(pos()[0]>27); 
 // Enter from street and shoot through a second-floor window, jump to street.
 setup(-25.5,-10,4.95);walk(0,-.025,180);assert(pos()[2]<-13,"apartment entry");
-setup(-32.7,-13,7.95);assert(run("raycast(V(-32.7,7.95,-13),V(0,0,1),true).dist>5"),"open window");
+setup(-32.7,-13,7.95);assert(run("raycast(V(-29.43,7.95,-11.7),V(0,0,1),true).dist>5"),"open window");
 run("updateVertical(1/120,true)");walk(0,.025,180);fall();console.log("window exit",pos());near(pos()[1],3.3,"window drops to street");assert(pos()[2]>-12);
 for(const [x,y,z] of JSON.parse(run("JSON.stringify(POWER_PADS.city)"))){
  assert(run(`!playerCollision(${x},${z},${y}+EYE_HEIGHT,false)&&Math.abs(supportHeight(${x},${z},${y}+.02)-${y})<.01`),"invalid pickup "+[x,y,z]);
 }
-assert(run("dropletCollision(V(-5,2,26),V(-5,-.4,26)).point[1]===0"),"basement blood");
-assert(run("dropletCollision(V(-5,4,26),V(-5,2,26)).point[1]>3.29"),"street blood");
-assert(run("raycast(V(-5,1.65,26),V(0,1,0),true).dist<1.5"),"tunnel ceiling");
-assert(run("(()=>{render();return staticBatches.length>0})()"));
+assert(run("dropletCollision(V(-4.5,2,23.4),V(-4.5,-.4,23.4)).point[1]===0"),"basement blood");
+assert(run("dropletCollision(V(-4.5,4,23.4),V(-4.5,2,23.4)).point[1]>3.29"),"street blood");
+assert(run("raycast(V(-4.5,1.65,23.4),V(0,1,0),true).dist<1.5"),"tunnel ceiling");
+assert(run("(()=>{render();return staticBatches.some(b=>b.kind===14)&&staticBatches.some(b=>b.kind===16)})()"));
+assert(run("(()=>{const v=cityRainVertices(V(-30,5,-16),3);if(!v.length)return false;for(let i=0;i<v.length;i+=6){const [x,y,z]=v.slice(i,i+3);if(y<3.3)return false;for(const [a,b,c,d,roof] of cityShelters)if(x>a&&x<b&&z>c&&z<d&&y<roof-.01)return false}return true})()"),"rain does not penetrate roof");
+assert(run("maps.city.bounds.xmax===42.525&&maps.city.bounds.zmax===29.025"),"condensed bounds");
 run("botNav=botBuildNav()");
 for(const [a,b] of [[[-37,3.3,-18],[-27,6.3,-20]],[[-42.2,3.3,26],[-20,0,26]],[[-20,0,26],[25,0,26]],[[25,0,26],[42,3.3,25]]]){
- const r=run(`(()=>{const a=botNearest(...${JSON.stringify(a)}),b=botNearest(...${JSON.stringify(b)}),p=botPath(a,b);return {a:!!a,b:!!b,ok:!!b&&p.at(-1)===b,n:p.length}})()`);console.log("Bot route",a,b,r);assert(r.ok,"bot route");
+ const r=run(`(()=>{const a=botNearest(...${JSON.stringify(a.map((v,i)=>i===1?v:v*k))}),b=botNearest(...${JSON.stringify(b.map((v,i)=>i===1?v:v*k))}),p=botPath(a,b);return {a:!!a,b:!!b,ok:!!b&&p.at(-1)===b,n:p.length}})()`);console.log("Bot route",a,b,r);assert(r.ok,"bot route");
 }
 console.log("City traversal, entrances, windows, tunnel, power pads, surfaces and AI routes passed.");

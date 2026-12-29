@@ -186,3 +186,8 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - The main building has a real basement, connected to the single-storey annex by an underground tunnel. Both ends have walkable stairs; collision and blood surfaces work above and below the street.
 - Eight vehicles, street furniture, ten spawn pads, randomized power-up pads on three levels and layered bot navigation.
 - Test with `node city_test.cjs` and, with the host on port 18765, `node city_room_test.cjs`.
+
+## v0.35 City — rainy-night visual overhaul
+- City is scaled to 90% of its previous width and depth (86.4 x 59.4m footprint, down 19% in area). Heights, layout, player size, stair access and underground routes are preserved.
+- Clean tile paving, muted navy facades, colorful block-shaped vehicles, yellow road accents, warm/cool window lights, distant towers, rain and animated puddle ripples. Rain is a single depth-tested batch and does not enter covered buildings or the basement.
+- Protocol 12 ensures clients with the old City geometry cannot join mismatched rooms; refresh to v0.35 for multiplayer.

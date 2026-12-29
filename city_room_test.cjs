@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.34.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.35.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -30,7 +30,7 @@ function client(name,map='yard'){
   for(const C of [A,B])assert(C.run("mapKey==='city'&&targets.length===0&&pvp.spawnPoints.length===10&&powerPickups.length===3"));
   assert(A.elem('mapChoice').disabled&&B.elem('mapChoice').value==='city');
   A.run("play()");B.run("play()");
-  for(const [x,y,z] of [[-5,1.65,26],[-5,4.95,26],[-17,7.95,14]]){
+  for(const [x,y,z] of [[-4.5,1.65,23.4],[-4.5,4.95,23.4],[-15.3,7.95,12.6]]){
    const start=JSON.parse(B.run("JSON.stringify([player.x,player.y,player.z])"));
    const steps=Math.max(1,Math.ceil(Math.hypot(x-start[0],z-start[2])/.65));
    for(let i=1;i<=steps;i++){
