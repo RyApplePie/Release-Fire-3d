@@ -6,7 +6,7 @@ async function until(fn,description){
  while(Date.now()<deadline){if(fn())return;await sleep(30)}
  throw Error("Timed out: "+description);
 }
-function client(name,map='yard',file='Release_Fire_3D_v0.37.html'){
+function client(name,map='yard',file='Release_Fire_3D_v0.38.html'){
  const code=fs.readFileSync(file,'utf8').split('<script>\n')[1].split('\n</script>')[0];
  const elements={};let draws=0;
  const gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true,drawArrays:()=>draws++},{get:(o,k)=>k in o?o[k]:(typeof k==="string"&&k.toUpperCase()===k?0:(...args)=>({}))});

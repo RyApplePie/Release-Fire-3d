@@ -205,3 +205,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Baseball Bat: swing and heavy swing with high knockback; Knife: quick slash and thrust. Both retain directional block and kick.
 - Molotov: glass projectile and 6.6s fire zone, with repeated damage and a short stagger/flail before ragdoll on fire death.
 - Protocol 14; all clients need the new release. Projectile launches and impacts are relayed, with host-owned health and validation of impact tokens and damage. As before, client hit detection is not authoritative anti-cheat.
+
+## v0.38 — weapon refinements
+- Rocket splash 105 → 92 (~12% lower); direct bonus 64 → 58 (~9% lower). Blast radius and jump impulse unchanged.
+- Reload now aligns the round with the rear opening, inserts it axially until it disappears into the tube, and returns the support hand. Replicated pose uses the same path.
+- Crossbow pins require a real surface intersection; server-confirmed pins are checked again locally. Unpinned lethal headshots carry the bolt with the falling head; other character-hit bolts fall instead of floating.
+- Bat uses an upright ready stance beside the face in first and third person, with separate swing and recovery keyframes.
+- Protocol 15; refresh all multiplayer clients.

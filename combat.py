@@ -9,6 +9,8 @@ SEG_REGION = (1,0,0,2,3,2,3,2,3,4,5,4,5,4,5)
 GUNS = {0:(14,1,32,.095),1:(7,10,75,.79),2:(12,1,28,.24),3:(9,1,25,.073),7:(55,1,88,1.25),8:(5,1,8,.125),11:(26,1,46,.48)}
 SNIPER_CHARGE=3.0
 MINIGUN_RAMP=2.2
+ROCKET_SPLASH=92.0
+ROCKET_DIRECT=58.0
 GRENADE_RADIUS=8.0
 GRENADE_DAMAGE=165.0
 GRENADE_GIB_RADIUS=2.25
@@ -150,7 +152,7 @@ def resolve(room,p,d,now=None):
             if kind=="rocket":
                 direct_id=d.get("direct");direct_seg=d.get("directSeg")
                 if type(direct_seg) is not int or not 0<=direct_seg<15:direct_id=None;direct_seg=None
-                groups=valid_claims(room,p,d.get("claims"),origin,1,5.2,True,True);damage=105;cap=170
+                groups=valid_claims(room,p,d.get("claims"),origin,1,5.2,True,True);damage=ROCKET_SPLASH;cap=150
             else:
                 groups=valid_claims(room,p,d.get("claims"),origin,1,1.0)
                 damage=42;cap=75
@@ -207,9 +209,9 @@ def resolve(room,p,d,now=None):
             seg=g["seg"]
             if kind=="rocket":
                 dist=distance(origin,g["pos"]);weight=.39 if seg==0 else .19 if seg==2 else .105
-                g["damage"]=105*weight*max(0,1-dist/5.2)**1.15 if seg in (0,2,7,8,13,14) else 0
+                g["damage"]=ROCKET_SPLASH*weight*max(0,1-dist/5.2)**1.15 if seg in (0,2,7,8,13,14) else 0
                 if t is p:g["damage"]*=.34
-                elif ts["id"]==direct_id and seg==direct_seg and dist<1.7:g["damage"]+=64
+                elif ts["id"]==direct_id and seg==direct_seg and dist<1.7:g["damage"]+=ROCKET_DIRECT
             elif kind=="bolt":g["damage"]=65 if seg==2 else 42 if seg==0 else 25
             elif kind=="burn":g["damage"]=10
             elif blast:

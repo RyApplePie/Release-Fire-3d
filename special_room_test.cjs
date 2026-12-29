@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.37.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.38.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -50,6 +50,6 @@ await sleep(1200);
 a.run("current=MOLOTOV;player.pitch=-1.39;attackLock=false;cooldown=swapping=reloading=0;fire()");
 for(let i=0;i<720&&a.run("player.body.hp>0");i++){a.run("updateSpecial(1/120)");b.run("updateSpecial(1/120)");await sleep(8)}
 await until(()=>a.run("player.body.hp===0"),"fire death");
-assert(a.run("pvp.deathCamera.corpse.fireDeath")&&b.run("pvp.corpses.some(t=>t.fireDeath)"));
+await until(()=>a.run("!!pvp.deathCamera?.corpse.fireDeath")&&b.run("pvp.corpses.some(t=>t.fireDeath)"),"both clients receive fire death before assertion");
 console.log("Actual Molotov fire zone, periodic damage, and fire death transition replicated");
 }finally{for(const c of clients)if(c.run("net.phase!=='offline'"))c.leave()}})().catch(e=>{console.error(e);process.exitCode=1});
