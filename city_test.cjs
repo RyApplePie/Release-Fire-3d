@@ -1,0 +1,57 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const html=fs.readFileSync('Release_Fire_3D_v0.34.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,description){
+ let deadline=Date.now()+7500;
+ while(Date.now()<deadline){if(fn())return;await sleep(30)}
+ throw Error("Timed out: "+description);
+}
+function client(name,map='yard'){
+ const elements={};let draws=0;
+ const gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true,drawArrays:()=>draws++},{get:(o,k)=>k in o?o[k]:(typeof k==="string"&&k.toUpperCase()===k?0:(...args)=>({}))});
+ function elem(id){
+  return elements[id]??={id,setAttribute(k,v){this[k]=v},style:{setProperty(){}},classList:{toggle(){}},checked:id==="effects",
+   value:"1",getContext:()=>gl,addEventListener(){},focus(){},appendChild(){},firstElementChild:{style:{}}}
+ }
+ const ctx=vm.createContext({console,Math,Float32Array,Array,Map,Set,Number,Date,URL,WebSocket,setInterval,clearInterval,setTimeout,clearTimeout,performance:{now:()=>performance.now()},
+  document:{getElementById:elem,addEventListener(){},createElement(){return {style:{},remove(){}}}},window:{addEventListener(){}},
+  matchMedia:()=>({matches:false}),requestAnimationFrame(){},innerWidth:1280,innerHeight:720,devicePixelRatio:1});
+ const run=s=>vm.runInContext(s,ctx);
+ run(code);run("selectMap("+JSON.stringify(map)+")");elem('netName').value=name;elem('netServer').value='http://127.0.0.1:18765';
+ return {run,elem,draws:()=>draws,leave:()=>run("netDisconnect()")};
+}
+
+
+
+
+const c=client("City validation","city"),run=c.run;
+const setup=(x,z,y)=>run(`player.x=${x};player.z=${z};player.y=${y};player.vy=0;player.body=newBody();resetCrouch()`);
+const walk=(dx,dz,n)=>run(`for(let i=0;i<${n};i++){movePlayer(${dx},${dz});updateVertical(1/120,false)}`);
+const fall=()=>run("for(let i=0;i<180;i++)updateVertical(1/120,false)");
+const pos=()=>JSON.parse(run("JSON.stringify([player.x,player.y-EYE_HEIGHT,player.z])"));
+function near(v,w,label){assert(Math.abs(v-w)<.015,label+": expected "+w+" got "+v)}
+for(const [x,z] of [[-41,-27],[20,-27],[-27,7],[16,9]]){
+ setup(x+.75,z+2.65,4.95);walk(.025,0,480);
+ console.log("Upper stairs",x,z,pos());near(pos()[1],6.3,"upper floor");
+ assert(run("!playerCollision(player.x,player.z,player.y)&&isGrounded()"));
+ walk(-.025,0,480);fall();near(pos()[1],3.3,"lower floor");
+}
+setup(41.6,25,4.95);walk(-.025,0,500);fall();console.log("Main basement",pos());near(pos()[1],0,"main basement");
+walk(0,.025,40);walk(-.025,0,2860);fall();console.log("Tunnel to annex",pos());near(pos()[1],3.3,"annex ascent");assert(pos()[0]<-40);
+setup(-40.6,26,4.95);walk(.025,0,500);fall();near(pos()[1],0,"annex descent");walk(.025,0,2300);console.log("Tunnel to main",pos());assert(pos()[0]>27); 
+// Enter from street and shoot through a second-floor window, jump to street.
+setup(-25.5,-10,4.95);walk(0,-.025,180);assert(pos()[2]<-13,"apartment entry");
+setup(-32.7,-13,7.95);assert(run("raycast(V(-32.7,7.95,-13),V(0,0,1),true).dist>5"),"open window");
+run("updateVertical(1/120,true)");walk(0,.025,180);fall();console.log("window exit",pos());near(pos()[1],3.3,"window drops to street");assert(pos()[2]>-12);
+for(const [x,y,z] of JSON.parse(run("JSON.stringify(POWER_PADS.city)"))){
+ assert(run(`!playerCollision(${x},${z},${y}+EYE_HEIGHT,false)&&Math.abs(supportHeight(${x},${z},${y}+.02)-${y})<.01`),"invalid pickup "+[x,y,z]);
+}
+assert(run("dropletCollision(V(-5,2,26),V(-5,-.4,26)).point[1]===0"),"basement blood");
+assert(run("dropletCollision(V(-5,4,26),V(-5,2,26)).point[1]>3.29"),"street blood");
+assert(run("raycast(V(-5,1.65,26),V(0,1,0),true).dist<1.5"),"tunnel ceiling");
+assert(run("(()=>{render();return staticBatches.length>0})()"));
+run("botNav=botBuildNav()");
+for(const [a,b] of [[[-37,3.3,-18],[-27,6.3,-20]],[[-42.2,3.3,26],[-20,0,26]],[[-20,0,26],[25,0,26]],[[25,0,26],[42,3.3,25]]]){
+ const r=run(`(()=>{const a=botNearest(...${JSON.stringify(a)}),b=botNearest(...${JSON.stringify(b)}),p=botPath(a,b);return {a:!!a,b:!!b,ok:!!b&&p.at(-1)===b,n:p.length}})()`);console.log("Bot route",a,b,r);assert(r.ok,"bot route");
+}
+console.log("City traversal, entrances, windows, tunnel, power pads, surfaces and AI routes passed.");

@@ -180,3 +180,9 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Bloody ragdolls leave directional contact smears while sliding. Nearby confirmed impacts can stain other characters' clothing; actual melee hits accumulate blood on fists or the shovel, and dropped shovels retain their blood.
 - Cosmetics are preserved on ragdolls and reset on a new life. They do not affect health, movement, damage or ammunition. The existing blood effects toggle controls their presentation. No changes to the server wire protocol (11); movement-derived stains are locally simulated and may differ across clients.
 - Run `node blood_transfer_test.cjs` and `node blood_transfer_room_test.cjs` with the local relay for multiplayer.
+
+## v0.34 City — The Intersection
+- Largest map, 96 x 66m including the surrounding walls. Five asymmetric buildings, four accessible second floors, open windows, stairs and furnished interiors.
+- The main building has a real basement, connected to the single-storey annex by an underground tunnel. Both ends have walkable stairs; collision and blood surfaces work above and below the street.
+- Eight vehicles, street furniture, ten spawn pads, randomized power-up pads on three levels and layered bot navigation.
+- Test with `node city_test.cjs` and, with the host on port 18765, `node city_room_test.cjs`.
