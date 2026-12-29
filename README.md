@@ -172,3 +172,11 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Growing blood pools form beneath injured corpses and detached pieces, leaving a trail when the body moves. Pool growth updates existing surface-decal slots rather than creating new geometry each tick. Stylised dark-red cut surfaces are visible on severed parts and attached stumps.
 - Existing effects toggle hides the blood and wound visuals. The server still authoritatively decides damage, deaths, shields, and dismemberment. Gore is cosmetic and locally simulated; no new packets or protocol changes.
 - Run `node gore_test.cjs`, the existing grenade/ragdoll tests, and the live-room combat regression for wound persistence and clean respawns.
+
+## v0.33 Progressive visible injuries and blood transfer
+
+- Regional damage progressively discolours skin and clothing at four severity levels, expands persistent wound marks, and adds damage coverage. Unaffected regions and selected clothing colours remain recognisable. The same damage presentation applies to players, bots, practice targets and corpses; first-person hands also reflect arm injury.
+- Blood pools, splats and smears can contaminate feet, leading to diminishing heel/toe footprints while walking. A limited spatial index and surface-height checks prevent pickup through floors or from standing/jumping in place. Footprints do not seed more pickups.
+- Bloody ragdolls leave directional contact smears while sliding. Nearby confirmed impacts can stain other characters' clothing; actual melee hits accumulate blood on fists or the shovel, and dropped shovels retain their blood.
+- Cosmetics are preserved on ragdolls and reset on a new life. They do not affect health, movement, damage or ammunition. The existing blood effects toggle controls their presentation. No changes to the server wire protocol (11); movement-derived stains are locally simulated and may differ across clients.
+- Run `node blood_transfer_test.cjs` and `node blood_transfer_room_test.cjs` with the local relay for multiplayer.
