@@ -164,3 +164,11 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - The held gun or shovel drops as a three-point physical cosmetic object, retaining movement and colliding with map geometry. It cannot be collected and does not change ammunition or inventory. Unarmed players and grenade holders do not spawn cosmetic drops.
 - Death camera transitions from first person to the existing collision-aware ragdoll-follow camera. All effects are locally simulated from the same confirmed combat event; no new messages or protocol change (11). Exact physical poses may differ slightly between clients.
 - Run `node death_transition_test.cjs` and the existing multiplayer combat and ragdoll momentum tests.
+
+## v0.32 Gore overhaul
+
+- Directional blood bursts with mixed fine spray and larger elongated droplets, velocity-dependent surface splats, wall streaks, and layered bullet impact marks. A batched low-poly particle renderer reduces draw calls; effects remain capped at 1,800 particles.
+- Region-local wound marks and blunt-hit bruises follow living poses and ragdolls. Recent wounds drip for a short time and are copied onto corpses; new characters have clean clothing. Mark counts are capped per character.
+- Growing blood pools form beneath injured corpses and detached pieces, leaving a trail when the body moves. Pool growth updates existing surface-decal slots rather than creating new geometry each tick. Stylised dark-red cut surfaces are visible on severed parts and attached stumps.
+- Existing effects toggle hides the blood and wound visuals. The server still authoritatively decides damage, deaths, shields, and dismemberment. Gore is cosmetic and locally simulated; no new packets or protocol changes.
+- Run `node gore_test.cjs`, the existing grenade/ragdoll tests, and the live-room combat regression for wound persistence and clean respawns.

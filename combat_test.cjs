@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.31.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.32.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -34,7 +34,7 @@ function client(name,map='yard'){
   assert(a.run("raycast(eye(),forward()).target?.remoteId===opp.remoteId"),"real rendered hitboxes and world line of sight");
   a.run("const originalRandom=Math.random;Math.random=()=>.5;fire();Math.random=originalRandom;");
   await until(()=>b.run("player.body.hp<100"),"actual gun shot transfers health damage");
-  assert(a.run("pvpInfo(opp.remoteId).hp<100"));
+  assert(a.run("pvpInfo(opp.remoteId).hp<100&&net.peers.get(opp.remoteId).hitProxy.marks.length>0"));assert(b.run("player.marks.length>0"));
   console.log("Actual rifle fire across real room: target health",b.run("player.body.hp"));
   // Directly exercise client attack messages using actual target pose and parts.
   const shoot=(seg,weapon=0,pellets=1,center=false)=>a.run(`(()=>{let target=pvpTargets()[0];if(!target)return;let q2=target.nodes[segments[${seg}].b];pvpSend("gun",${weapon},eye(),norm(sub(q2,eye())),[{id:target.remoteId,life:target.life,center:${center},groups:[{seg:${seg},pellets:${pellets},left:0,pos:q2}]}]);})()`);
@@ -47,14 +47,14 @@ function client(name,map='yard'){
   // Elimination and authoritative respawn.
   for(let i=0;i<7&&b.run("player.body.hp>0");i++){await sleep(140);shoot(2)}
   await until(()=>b.run("player.body.hp===0"),"death");
-  assert(a.run("pvp.kills===1&&pvp.corpses.length===1&&pvp.corpses[0].deathTransition&&pvp.corpses[0].droppedWeapon.id===0"));
-  assert(b.run("pvp.deaths===1&&!$('combatDown').hidden&&!!pvp.deathCamera&&pvp.deathCamera.corpse.deathTransition&&pvp.deathCamera.corpse.droppedWeapon.id===0"));
+  assert(a.run("pvp.kills===1&&pvp.corpses.length===1&&pvp.corpses[0].deathTransition&&pvp.corpses[0].droppedWeapon.id===0&&pvp.corpses[0].marks.length>0"));
+  assert(b.run("pvp.deaths===1&&!$('combatDown').hidden&&!!pvp.deathCamera&&pvp.deathCamera.corpse.deathTransition&&pvp.deathCamera.corpse.droppedWeapon.id===0&&pvp.deathCamera.corpse.marks.length>0"));
   assert(a.elem("boardKills").textContent.split("\n")[0]==="1");
   assert(b.elem("boardKills").textContent.split("\n")[0]==="1");
   assert(b.run("(()=>{const first=deathView().eye.slice();for(let i=0;i<30;i++)pvpPhysics(1/120);const second=deathView().eye;return len(sub(first,second))>.01&&second.every(Number.isFinite)})()"),"camera follows actual ragdoll");
   b.run("render()");
   await until(()=>b.run("pvp.life===2&&player.body.hp===100"),"automatic respawn");
-  assert(b.run("pvp.deaths===1&&player.body.damage.leftArm===0&&$('combatDown').hidden"));
+  assert(b.run("pvp.deaths===1&&player.body.damage.leftArm===0&&player.marks.length===0&&$('combatDown').hidden"));
   assert(a.run("pvp.kills===1&&pvpInfo(opp.remoteId).life===2"));
   assert(b.run("pvp.deathCamera===null&&protectionLeft()>2000&&pvp.spawnPoints.some(p=>p[0]===player.x&&p[1]===player.y&&p[2]===player.z)"));
   assert(a.run("protectionLeft(opp.remoteId)>0"));
