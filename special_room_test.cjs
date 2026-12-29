@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.38.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.39.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -35,9 +35,16 @@ for(let i=0;i<125;i++){a.run("updateSpecial(1/120)");b.run("updateSpecial(1/120)
 await until(()=>b.run("player.body.detached.has('leftArm')||player.body.detached.has('rightArm')"),"server-owned bolt detachment");
 assert(b.run("player.body.hp===75"));console.log("Bolt hit and limb detachment replicated");
 await sleep(500);
+a.run("tickPeers(.1);const splashTarget=pvpTargets()[0];const splashOrigin=add(mix(splashTarget.nodes[0],splashTarget.nodes[1],.5),V(0,0,2.6));const splashToken=pvpSend('launch',ROCKET,eye(),norm(sub(splashOrigin,eye())),[])");
+await sleep(2050);
+a.run("pvpSend('rocket',ROCKET,splashOrigin,norm(sub(splashOrigin,eye())),specialClaims([[splashTarget,rocketGroups(splashTarget,splashOrigin,null,false)]]),{gid:splashToken,direct:null,directSeg:null})");
+await until(()=>b.run("len(pvp.knock)>0"),"confirmed enemy knockback");
+assert(b.run("len(pvp.knock)<4.01&&player.vy===0&&len(rocketDrift)===0&&player.body.hp>0"),"enemy gets weaker horizontal push, not rocket jump");
+console.log("Enemy blast push confirmed",b.run("len(pvp.knock)"));
+await sleep(1100);
 a.run("current=ROCKET;player.pitch=-1.39;attackLock=false;cooldown=swapping=reloading=0;fire()");
 for(let i=0;i<25;i++){a.run("updateSpecial(1/120)");b.run("updateSpecial(1/120)");await sleep(10)}
-await until(()=>a.run("player.vy>6&&player.body.hp<100&&player.body.hp>55"),"rocket jump confirmed");
+await until(()=>a.run("player.vy>10&&player.body.hp<100&&player.body.hp>55"),"rocket jump confirmed");
 console.log("Rocket jump confirmed",a.run("player.body.hp"),a.run("player.vy"));
 await sleep(1100);
 // Actual rocket direct hit at same opponent; use visible torso ray.

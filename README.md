@@ -212,3 +212,8 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Crossbow pins require a real surface intersection; server-confirmed pins are checked again locally. Unpinned lethal headshots carry the bolt with the falling head; other character-hit bolts fall instead of floating.
 - Bat uses an upright ready stance beside the face in first and third person, with separate swing and recovery keyframes.
 - Protocol 15; refresh all multiplayer clients.
+
+### v0.39 — rocket knockback and bat handling
+- Rocket jump upward impulse 11.9 (was 10.8); lateral impulse 9.1 (was 8). Damage and blast radius unchanged.
+- Surviving enemies take a distance-scaled horizontal blast impulse up to 4, with existing collision handling. Self jumps remain distinct.
+- Bat rests closer and leans toward the player. Its blood stains are irregular barrel-local surface meshes shared across first-person, third-person and dropped weapon rendering.
