@@ -1,0 +1,61 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const html=fs.readFileSync('Release_Fire_3D_v0.42.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,description){
+ let deadline=Date.now()+7500;
+ while(Date.now()<deadline){if(fn())return;await sleep(30)}
+ throw Error("Timed out: "+description);
+}
+function client(name,map='yard'){
+ const elements={};let draws=0;
+ const gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true,drawArrays:()=>draws++},{get:(o,k)=>k in o?o[k]:(typeof k==="string"&&k.toUpperCase()===k?0:(...args)=>({}))});
+ function elem(id){
+  return elements[id]??={id,setAttribute(k,v){this[k]=v},style:{setProperty(){}},classList:{toggle(){}},checked:id==="effects",
+   value:"1",getContext:()=>gl,addEventListener(){},focus(){},appendChild(){},firstElementChild:{style:{}}}
+ }
+ const ctx=vm.createContext({console,Math,Float32Array,Array,Map,Set,Number,Date,URL,WebSocket,setInterval,clearInterval,setTimeout,clearTimeout,performance:{now:()=>performance.now()},
+  document:{getElementById:elem,addEventListener(){},createElement(){return {style:{},remove(){}}}},window:{addEventListener(){}},
+  matchMedia:()=>({matches:false}),requestAnimationFrame(){},innerWidth:1280,innerHeight:720,devicePixelRatio:1});
+ const run=s=>vm.runInContext(s,ctx);
+ run(code);run("selectMap("+JSON.stringify(map)+")");elem('netName').value=name;elem('netServer').value='http://127.0.0.1:18765';
+ return {run,elem,draws:()=>draws,leave:()=>run("netDisconnect()")};
+}
+
+
+
+
+
+const c=client("Sky validation","skyscraper"),run=c.run;
+const r=s=>JSON.parse(run("JSON.stringify("+s+")"));
+const set=(x,z,y)=>run(`player.x=${x};player.z=${z};player.y=${y}+EYE_HEIGHT;player.vy=0;menu=false;player.body=newBody();player.hp=100;resetCrouch()`);
+const pos=()=>r("[player.x,player.y-EYE_HEIGHT,player.z]");
+const step=(dx,dz,n)=>run(`for(let i=0;i<${n};i++){movePlayer(${dx},${dz});updateVertical(1/120,false)}`);
+const near=(a,b,msg)=>assert(Math.abs(a-b)<.035,msg+" "+a+" vs "+b);
+console.log("spawn",pos(),r("BOT_PADS.skyscraper"));
+for(const [x,y,z] of r("BOT_PADS.skyscraper")){const q=run(`!playerCollision(${x},${z},${y},false)&&Math.abs(supportHeight(${x},${z},${y}-EYE_HEIGHT+.02)-(${y}-EYE_HEIGHT))<.02`);assert(q,"bad spawn "+[x,y,z])}
+for(const [x,y,z] of r("POWER_PADS.skyscraper"))assert(run(`!playerCollision(${x},${z},${y}+EYE_HEIGHT,false)&&Math.abs(supportHeight(${x},${z},${y}+.02)-${y})<.02`),"bad pad "+[x,y,z]);
+set(-29.6,-1.4,0);step(.025,0,368);console.log("stairs 1",pos());near(pos()[1],3.6,"stairs 1");
+set(-20.2,-5.2,3.6);step(-.025,0,368);console.log("stairs 2",pos());near(pos()[1],7.2,"stairs 2");
+set(18,-1.8,0);run("skyInteract()");assert(run("skyState.to===1"));run("for(let i=0;i<310;i++){simTime+=1/120;skyTick(1/120);updateVertical(1/120,false)}");console.log("lift ride",pos());near(pos()[1],3.6,"lift ride");
+run("skyInteract();for(let i=0;i<310;i++){simTime+=1/120;skyTick(1/120);updateVertical(1/120,false)}");near(pos()[1],7.2,"lift ride 2");
+run("skyInteract();for(let i=0;i<310;i++){simTime+=1/120;skyTick(1/120);updateVertical(1/120,false)}");near(pos()[1],3.6,"lift return");
+run("skyInteract();for(let i=0;i<310;i++){simTime+=1/120;skyTick(1/120);updateVertical(1/120,false)}");near(pos()[1],0,"lift return2");
+run("skyShatter(['g0','g1'])");assert(run("!skyDynamic.some(b=>b.pane==='g0')"));
+set(0,15.3,0);run("for(let i=0;i<180;i++)skyLadder(1/120,true)");near(pos()[1],3.6,"ladder");
+run("skyExplosion(V(16.2,4.77,-1.8))");assert(run("skyState.doors.includes(1)"));
+set(8.1,-5.4,3.6);run("for(let i=0;i<155;i++)updateVertical(1/120,false)");console.log("drop",pos());near(pos()[1],0,"floor drop");
+set(0,17.3,0);run("for(let i=0;i<140;i++){updateVertical(1/120,false);skyTick(1/120)}");assert(run("player.body.hp===0"),"fall hazard");
+run("render()");console.log("Skyscraper geometry, spawn/pickup pads, lift cycle, ladder, destructibility and drop passed.");
+// A breached landing above the elevator lets the player drop on the roof.
+run("skyState=skyInitial();skyLiftY=0;skyDynamic=skyDynamicAt(skyTiming(skyState,skyClock()));skyExplosion(V(16.2,4.77,-1.8))");
+set(15,-1.8,3.6);step(.025,0,85);run("for(let i=0;i<110;i++)updateVertical(1/120,false)");console.log("roof landing",pos());
+// x=17.125 is an edge of the hatch, so land on the rim rather than in the opening.
+near(pos()[1],2.73,"roof rim");
+step(.025,0,38);run("for(let i=0;i<100;i++)updateVertical(1/120,false)");console.log("hatch",pos());near(pos()[1],0,"roof hatch");
+run("skyState={...skyState,from:1,to:1,dir:1};skyLiftY=3.6;skyDynamic=skyDynamicAt(skyTiming(skyState,skyClock()))");
+set(16.72,-1.8,6.33);run("skyReceive({...skyState,from:1,to:2,start:skyClock()});for(let i=0;i<310&&player.body.hp>0;i++){simTime+=1/120;skyTick(1/120);updateVertical(1/120,false)}");assert(run("player.body.hp===0&&pvp.deathCamera.corpse.gibbed"),"roof crush");
+run("skyState={...skyInitial(),from:2,to:2,doors:[0]};skyLiftY=7.2;skyDynamic=skyDynamicAt(skyTiming(skyState,skyClock()))");set(15,-1.8,0);step(.025,0,100);run("for(let i=0;i<200&&player.body.hp>0;i++){updateVertical(1/120,false);skyTick(1/120)}");assert(run("player.body.hp===0"),"shaft fall");
+run("skyState=skyInitial();skyDynamic=skyDynamicAt(skyTiming(skyState,skyClock()));botNav=botBuildNav()");
+for(const [a,b] of [[[-12.6,0,-1.8],[-9,3.6,-5.4]],[[-9,3.6,-5.4],[-9,7.2,-5.4]]]){
+ const q=r(`(()=>{const a=botNearest(...${JSON.stringify(a)}),b=botNearest(...${JSON.stringify(b)}),p=botPath(a,b);return {a:!!a,b:!!b,ok:p.at(-1)===b,n:p.length}})()`);console.log("bot path",q);assert(q.ok,"bot stair path");
+}
