@@ -318,3 +318,7 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Opposite-side north gondola connects floors two and three through breakable windows. The original south route remains.
 - Room creator controls map and match settings; host ownership passes to the next member when the host leaves. Map changes reset the round, scores, spawn protection and loose objects while retaining players and room code; life and map generations reject stale events.
 - Damage and gravity multipliers, infinite reserve (optional infinite throwables), powerups and functional limb injury effects can be changed by the host or in offline practice/bot skirmish. Rules apply immediately, while map changes start a fresh round. Reloading still matters with infinite ammo. Damage multipliers affect conventional combat, not guaranteed-kill laser or map hazards. Visual injuries and detachment remain with impairment disabled. Protocol 31.
+
+
+### v0.57.1 hotfix
+- Reserve the second gondola windows and their approach when placing furniture, keeping the TV clear of the access route.
