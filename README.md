@@ -258,3 +258,7 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Continuous walls now bridge the full floor-to-floor height, sealing the facade, stair annex and elevator shaft seams while retaining the marked door/window openings.
 - West and east stair turning platforms are now 2.4 m and 2.2 m deep (previously 2.0 m and 0.8 m). Both flights retain 22 steps; the broken stair starts at the new landing edge.
 - Regression tests cover all seam heights, landing clearance and the complete floor-to-floor turning route, including original street-impact hazards. Collision protocol 23; refresh all clients.
+
+## v0.47 — Skyscraper interior wall cap fix
+- Interior room partitions and doorway lintels stop at the underside of the next 18 cm slab, preventing coplanar wall tops appearing through the floor above. Exterior, shaft and stairwell seam closures and wider landings remain intact.
+- Regression test validates all 275 partition caps, alongside the existing seam and traversal checks. Collision protocol 24; refresh all clients.

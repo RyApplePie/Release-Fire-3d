@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.46.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.47.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -75,6 +75,12 @@ console.log("Verified 53 marked doorways and",checked-53,"solid unmarked room bo
 console.log("spawn",pos(),r("BOT_PADS.skyscraper"));
 for(const [x,y,z] of r("BOT_PADS.skyscraper")){const q=run(`!playerCollision(${x},${z},${y},false)&&Math.abs(supportHeight(${x},${z},${y}-EYE_HEIGHT+.02)-(${y}-EYE_HEIGHT))<.02`);assert(q,"bad spawn "+[x,y,z])}
 for(const [x,y,z] of r("POWER_PADS.skyscraper"))assert(run(`!playerCollision(${x},${z},${y}+EYE_HEIGHT,false)&&Math.abs(supportHeight(${x},${z},${y}+.02)-${y})<.02`),"bad pad "+[x,y,z]);
+// The previous full-height partitions caused coplanar wall caps at the floor surface.
+// Check every partition, including colored lintels, stays below the upper slab top.
+const partitions=r("decor.filter(b=>b.mesh==='box'&&(Math.abs(b.s[0]-.19)<.001||Math.abs(b.s[2]-.19)<.001)&&b.s[1]>1&&Math.abs(b.c[0])<19.6&&Math.abs(b.c[2])<14.3).map(b=>({bottom:b.c[1]-b.s[1]/2,top:b.c[1]+b.s[1]/2}))");
+assert(partitions.length>150,"partition inspection");
+for(const b of partitions){const f=Math.floor((b.bottom+.001)/3.6);assert(Math.abs(b.top-(f*3.6+3.42))<.001,"partition top overlaps upper floor "+JSON.stringify(b))}
+console.log("Verified",partitions.length,"interior wall caps stop at the underside of the next slab.");
 // All inter-storey seam bands are now filled even where floor slabs have openings.
 for(const y of [3.46,3.52,3.58,7.06,7.12,7.18,10.66,10.72,10.78]){
  for(const [o,d] of [
