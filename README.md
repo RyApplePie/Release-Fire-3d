@@ -290,3 +290,8 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Lights switch off locally, with affected-floor lighting and occlusion rebaked on demand. Extinguishers release a temporary translucent white powder cloud without the mustard-gas health, vision or AI effects.
 - Chairs use lightweight rolling, friction-like ease-out and a tipped pose on strong strikes; collisions stop motion at structural obstacles. Players can push them and bullets, melee and explosions can move them. This is bounded approximation rather than a full rigid-body stack simulation.
 - Room-authoritative prop state, validated attacks, chair pushes and late-join snapshots; the deterministic prop manifest is shipped with the relay. Protocol 27.
+
+## v0.53 — Loadout menu
+- Large responsive arsenal alongside the existing map and multiplayer controls. Four tabs, category-organized weapon choices, equipped selection indicators and a 3D inspection display.
+- All 18 selectable weapons use the original game geometry in a separate, on-demand WebGL viewport; drag or use arrows to orbit, and reset the view. Models are clean and ammo-independent. No preview drawing during gameplay.
+- Existing loadout persistence, combat, ammunition and protocol 27 are unchanged.
