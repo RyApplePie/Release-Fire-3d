@@ -217,3 +217,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Rocket jump upward impulse 11.9 (was 10.8); lateral impulse 9.1 (was 8). Damage and blast radius unchanged.
 - Surviving enemies take a distance-scaled horizontal blast impulse up to 4, with existing collision handling. Self jumps remain distinct.
 - Bat rests closer and leans toward the player. Its blood stains are irregular barrel-local surface meshes shared across first-person, third-person and dropped weapon rendering.
+
+### v0.40 — City cover and utility loadouts
+- City: eight additional street cover clusters, including two vehicles, plus room partitions with real door openings in selected buildings. Original stairs, tunnel, basement, windows, spawn and power-up pads retained.
+- Sawn Off (secondary): two shells, ten pellets, 6.4 base damage per pellet, 66 damage ceiling, 25-unit reach and steep falloff. Airborne shots impart 10.1 units of reverse impulse, with no ground recoil movement. Break-action reload and first/third-person models.
+- Medical Station: three throws; 10.5-second station, 4.1-unit radius, 9 HP and partial attached-region/eye recovery every .85 seconds. Both players and offline AI can benefit; detached limbs do not regenerate.
+- Mustard Gas: three fictional gas canisters, .7-second delay, expands to 4.5-unit radius, 10.5-second station life, 4 HP per .62 second exposure tick. Opaque stylized cloud, temporary screen blur and sway that persist briefly after leaving. Walls interrupt exposure and line-of-sight claims.
+- Online effects use the existing validated projectile/zone claim system, with server-owned HP, injury recovery, kills, shield absorption and throwable supply. As with Molotov, the thrower's client reports visible actors; it is not a fully server-simulated volume. Protocol 17; refresh all clients.

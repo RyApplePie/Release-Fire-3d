@@ -6,7 +6,7 @@ import time
 
 REGIONS = ("head", "torso", "leftArm", "rightArm", "leftLeg", "rightLeg")
 SEG_REGION = (1,0,0,2,3,2,3,2,3,4,5,4,5,4,5)
-GUNS = {0:(14,1,32,.095),1:(7,10,75,.79),2:(12,1,28,.24),3:(9,1,25,.073),7:(55,1,88,1.25),8:(5,1,8,.125),11:(26,1,46,.48)}
+GUNS = {0:(14,1,32,.095),1:(7,10,75,.79),2:(12,1,28,.24),3:(9,1,25,.073),7:(55,1,88,1.25),8:(5,1,8,.125),11:(26,1,46,.48),15:(6.4,10,66,.54)}
 SNIPER_CHARGE=3.0
 MINIGUN_RAMP=2.2
 ROCKET_SPLASH=92.0
@@ -39,7 +39,7 @@ def blast_damage(seg,dist):
 
 def new_combat(life=1,kills=0,deaths=0):
     return {"life":life,"hp":100.,"damage":[0.]*6,"eyes":[0.,0.],"detached":[],"segment":[0.]*15,
-            "kills":kills,"deaths":deaths,"dead_until":0.,"protected_until":0.,"grenades":3,"molotovs":3,"shield":0,"rapid_until":0.,"speed_until":0.,"laser":False,"scope_start":None,"scope_seq":-1,"mini_start":None,"mini_last":None}
+            "kills":kills,"deaths":deaths,"dead_until":0.,"protected_until":0.,"grenades":3,"molotovs":3,"medical":3,"gas":3,"shield":0,"rapid_until":0.,"speed_until":0.,"laser":False,"scope_start":None,"scope_seq":-1,"mini_start":None,"mini_last":None}
 
 def public(p):
     c=p["combat"]
@@ -105,7 +105,7 @@ def valid_claims(room,p,claims,origin,limit,reach,blast=False,all_segments=False
 def resolve(room,p,d,now=None):
     now=time.monotonic() if now is None else now
     c=p["combat"];s=p["state"];kind=d.get("kind");weapon=d.get("weapon")
-    if type(weapon) is not int or not 0<=weapon<=14 or not s["ready"]:return None
+    if type(weapon) is not int or not 0<=weapon<=17 or not s["ready"]:return None
     origin=vec(d.get("origin"));direction=vec(d.get("dir"));move=d.get("move","")
     if direction is None:return None
     n=math.sqrt(sum(x*x for x in direction))
@@ -113,22 +113,23 @@ def resolve(room,p,d,now=None):
     direction=[x/n for x in direction]
     charge=0.0;scope_started=None
     blast=kind=="explode" and weapon==6
-    special=kind in ("rocket","bolt","ignite","burn")
+    special=kind in ("rocket","bolt","ignite","burn","utility","heal","gas")
     direct_id=None;direct_seg=None;pin=None
     pending_map=p.setdefault("projectiles_pending",{})
-    if kind=="launch" and weapon in (9,10,14):
+    if kind=="launch" and weapon in (9,10,14,16,17):
         if c["hp"]<=0 or d.get("life")!=c["life"] or not valid_origin(p,origin):return None
         burst=d.get("burst",0)
         if burst==1:
-            if weapon==14 or now>=c["rapid_until"] or now-p.get("special_burst",(-10,0))[0]>.20 or p["special_burst"][1]!=weapon:return None
+            if weapon in (14,16,17) or now>=c["rapid_until"] or now-p.get("special_burst",(-10,0))[0]>.20 or p["special_burst"][1]!=weapon:return None
             seq=d.get("attack")
             if type(seq) is not int or seq<=p["attack_seq"]:return None
             p["attack_seq"]=seq;p["special_burst"]=(-10,0)
         else:
-            if weapon==14 and c["molotovs"]<=0:return None
-            if not permit(p,d,now,{9:1.15,10:.75,14:.8}[weapon]):return None
+            supply={14:"molotovs",16:"medical",17:"gas"}.get(weapon)
+            if supply and c[supply]<=0:return None
+            if not permit(p,d,now,{9:1.15,10:.75,14:.8,16:.8,17:.8}[weapon]):return None
             p["special_burst"]=(now,weapon)
-            if weapon==14:c["molotovs"]-=1
+            if supply:c[supply]-=1
         gid=d["attack"];pending_map[gid]={"time":now,"origin":origin,"weapon":weapon,"life":c["life"],"zone":None,"last":0}
         c["protected_until"]=0.
         return {"type":"attack","kind":"launch","attacker":s["id"],"weapon":weapon,"origin":origin,"dir":direction,"gid":gid,"hits":[],"score":public(p)}
@@ -136,7 +137,34 @@ def resolve(room,p,d,now=None):
         gid=d.get("gid");item=pending_map.get(gid) if type(gid) is int else None
         if not item or origin is None or item["weapon"]!=weapon:return None
         age=now-item["time"]
-        if kind=="burn":
+        if kind=="utility":
+            if weapon not in (16,17) or item["zone"] is not None or not 0<=age<=5 or distance(origin,item["origin"])>15*(age+.4)+5:return None
+            item["zone"]=origin;item["ignited"]=now
+            return {"type":"attack","kind":"utility","attacker":s["id"],"weapon":weapon,"origin":origin,"dir":direction,"gid":gid,"hits":[],"score":public(p)}
+        if kind in ("heal","gas"):
+            if weapon!=(16 if kind=="heal" else 17) or item["zone"] is None or distance(origin,item["zone"])>.14:return None
+            elapsed=now-item["ignited"]
+            if not 0<=elapsed<=11 or now-item["last"]<(.68 if kind=="heal" else .46):return None
+            if kind=="gas" and elapsed<.65:return None
+            item["last"]=now
+            radius=4.1 if kind=="heal" else 4.5*max(0,min(1,(elapsed-.7+.28)/2.2))
+            center=[origin[0],origin[1]+(.55 if kind=="heal" else min(1.5,radius*.52)),origin[2]]
+            groups=valid_claims(room,p,d.get("claims"),origin,1,radius+1.65,True)
+            groups=[(t,[g for g in gs if g["seg"]==0 and distance(g["pos"],center)<=radius+.18 and abs(g["pos"][1]-center[1])<2.5],False) for t,gs,_ in groups]
+            if kind=="heal":
+                healed=[]
+                for t,gs,_ in groups:
+                    if not gs:continue
+                    tc=t["combat"];tc["hp"]=min(100,tc["hp"]+9)
+                    detached_regions={SEG_REGION[i] for i in tc["detached"]}
+                    for i in range(6):
+                        if i not in detached_regions:tc["damage"][i]=max(0,tc["damage"][i]-7.65)
+                    tc["eyes"]=[max(0,v-5.85) for v in tc["eyes"]]
+                    tc["segment"]=[max(0,v-7.65) if i not in tc["detached"] else v for i,v in enumerate(tc["segment"])]
+                    healed.append(public(t))
+                return {"type":"attack","kind":"heal","weapon":weapon,"attacker":s["id"],"origin":origin,"dir":direction,"gid":gid,"hits":[],"healed":healed,"score":public(p)}
+            damage=cap=4
+        elif kind=="burn":
             if weapon!=14 or item["zone"] is None or now-item["ignited"]>7 or now-item["last"]<.43 or distance(origin,item["zone"])>.12:return None
             item["last"]=now
             groups=valid_claims(room,p,d.get("claims"),origin,1,3.6,True)
@@ -182,7 +210,7 @@ def resolve(room,p,d,now=None):
                 if c["scope_start"] is not None:
                     c["scope_start"]=now;scope_started=round(now*1000,3)
             else:c["scope_start"]=None
-            groups=valid_claims(room,p,d.get("claims"),origin,pellets,80)
+            groups=valid_claims(room,p,d.get("claims"),origin,pellets,25 if weapon==15 else 80)
         elif kind=="melee" and weapon in (4,5,12,13) and move in MELEE and (move=="kick" or move in {4:("jab","hook"),5:("swing","poke"),12:("batSwing","batHeavy"),13:("slash","stab")}[weapon]):
             damage,reach,delay=MELEE[move];cap={4:26,5:45,12:45,13:35}[weapon]
             if not permit(p,d,now,delay):return None
@@ -197,6 +225,7 @@ def resolve(room,p,d,now=None):
     if not blast and not special:c["protected_until"]=0.
     results=[];protected=[]
     for t,gs,center in groups:
+        if not gs:continue
         tc=t["combat"];ts=t["state"]
         if now<tc["protected_until"]:
             protected.append(ts["id"]);continue
@@ -214,9 +243,12 @@ def resolve(room,p,d,now=None):
                 elif ts["id"]==direct_id and seg==direct_seg and dist<1.7:g["damage"]+=ROCKET_DIRECT
             elif kind=="bolt":g["damage"]=65 if seg==2 else 42 if seg==0 else 25
             elif kind=="burn":g["damage"]=10
+            elif kind=="gas":g["damage"]=4
             elif blast:
                 g["damage"]=blast_damage(seg,distance(origin,g["pos"]))
-            else:g["damage"]=damage*g["pellets"]*((1.25 if kind=="melee" else 1.55) if seg==2 else 1 if seg==0 else .85)
+            else:
+                g["damage"]=damage*g["pellets"]*((1.25 if kind=="melee" else 1.55) if seg==2 else 1 if seg==0 else .85)
+                if weapon==15:g["damage"]*=max(.05,min(1,1-(distance(origin,g["pos"])-3)/22))
         total=sum(g["damage"] for g in gs)
         if total<=0:continue
         allowed=max(100,total) if close else min(total,cap)
