@@ -308,3 +308,8 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Open-frame marksman optic preserves the aiming sightline. Ninja stars sit in the player's grip and fire three separate rounds 160 ms apart, consuming one reserve unit per round.
 - Sledgehammer rests upright, both grips are attached to camera-side arm IK, and crush raises the hammer vertically before a straight downward slam. Third-person poses use the same track.
 - Shockwave grenades burst on the first solid surface or actor hit rather than bouncing or detonating on a timer. Protocol 29.
+
+## v0.56 — Reload handling and shockwave launch
+- SMG: magazine removal, replacement and charging handle. Flamethrower: detachable paired fuel-canister assembly and valve operation. Sawblade launcher: hinged access cover, stacked blade cassette exchange and feed cycle. Dual pistols: staggered waist-assisted magazine swaps, with both hands remaining on their respective pistols.
+- The normalized reload phase drives corresponding first-person and networked third-person parts and hands. Reload durations, ammo accounting and rapid-fire reload modifiers are unchanged.
+- Shockwave impacts provide a more noticeable upward launch to enemies across the blast radius, including bots and practice targets. Airborne actors use support, ceiling and side collision before returning to ground-based behavior. Shielded online impacts preserve the movement validation allowance. Self-launch and damage are unchanged. Protocol 30.

@@ -10,8 +10,8 @@ async def main():
      m=await ws.receive_json()
      if m.get("type")==typ and predicate(m):return m
    return await asyncio.wait_for(wait(),5)
-  a=await session.ws_connect(app.make_url("/ws"));await a.send_json({"v":29,"type":"create","map":"range","name":"A"});wa=await get(a,"welcome")
-  b=await session.ws_connect(app.make_url("/ws"));await b.send_json({"v":29,"type":"join","room":wa["room"],"name":"B"});wb=await get(b,"welcome")
+  a=await session.ws_connect(app.make_url("/ws"));await a.send_json({"v":30,"type":"create","map":"range","name":"A"});wa=await get(a,"welcome")
+  b=await session.ws_connect(app.make_url("/ws"));await b.send_json({"v":30,"type":"join","room":wa["room"],"name":"B"});wb=await get(b,"welcome")
   assert len(wa["pickups"])==len(wb["pickups"])==3
   for ws,w in [(a,wa),(b,wb)]:
    x,y,z,yaw=w["spawn"];await ws.send_json(dict(type="state",seq=1,life=1,x=x,y=y,z=z,yaw=yaw,pitch=0,weapon=0,walk=0,aim=0,guard=0,move="",phase=0,shots=0,ready=True,crouched=False))

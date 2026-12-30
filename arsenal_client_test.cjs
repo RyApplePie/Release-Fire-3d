@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.55.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.56.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -56,4 +56,11 @@ run("const idleHammer=hammerTrack(null,0,.76),chargedHammer=hammerTrack('crush',
 assert(run("batAxis(idleHammer)[1]>.999&&chargedHammer[1]>idleHammer[1]+.4&&slamHammer[1]<chargedHammer[1]&&[idleHammer,chargedHammer,slamHammer].every(x=>x[4]===0&&x[5]===0)"));
 run("const savedDisc=drawDisc;let sawAxis;drawDisc=(p,d)=>{sawAxis=d};drawArsenalProjectile({id:SAW,p:V(),v:V(9,2,1),age:.1});drawDisc=savedDisc");
 assert(run("sawAxis[0]===0&&sawAxis[1]===1&&sawAxis[2]===0"));
+run("restart();menu=false;const launched=targets[0];launched.x=launched.atX=0;launched.z=4;launched.base=0;launched.nodes=standing(launched,0);const centerLaunch=arenaActorCenter(launched);arsenalExplosion(SHOCK,add(centerLaunch,V(0,-.7,-1)),1200,'local')");
+assert(run("!launched.dead&&launched.launchVy>3&&launched.launchFeet===0"));
+run("let peakLaunch=0;for(let i=0;i<360;i++){updateTargetMotion(launched,1/120);launched.nodes=standing(launched,i/120,1/120);peakLaunch=Math.max(peakLaunch,launched.launchFeet||0);if(launched.launchFeet==null)break}");
+assert(run("peakLaunch>.25&&launched.launchFeet===null&&launched.launchVy===0&&launched.base>=0"));
+run("offlineMode='bots';botCount=1;restart();menu=false;const launchedBot=targets[0];launchedBot.x=launchedBot.atX=0;launchedBot.z=4;launchedBot.floor=0;botPose(launchedBot);launchShockActor(launchedBot,add(arenaActorCenter(launchedBot),V(0,-.6,-1)));let peakBot=0;for(let i=0;i<360;i++){botTick(launchedBot,1/120);peakBot=Math.max(peakBot,launchedBot.floor);if(launchedBot.launchFeet==null)break}");
+assert(run("peakBot>.25&&launchedBot.launchFeet===null&&launchedBot.launchVy===0"));
+assert(run("shockImpulse(V(0,0,0),V(6.4,0,0),false).lift>=3.5&&shockImpulse(V(),V(),true).lift===13"));
 console.log("New weapon fire, reserve-only burst, oil direct status, saw ricochet, lunge cooldown, crush wind-up, self-trigger mine gib, shock launch passed.");

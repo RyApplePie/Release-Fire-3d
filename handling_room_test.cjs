@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.55.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.56.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -39,6 +39,12 @@ function client(name,map='yard'){
  a.run("switchWeapon(2);swapping=.20;netTick()");
  await until(()=>b.run("remote.weapon===2&&remote.swap>0"),"switch");
  assert(b.run("remote.oldWeapon===0"));
+ for(const id of [18,19,21,22]){
+  a.run(`current=${id};swapping=0;reloadTime=weapons[current].reload;reloading=reloadTime*.65;netTick()`);
+  await until(()=>b.run(`remote.weapon===${id}&&remote.reload>.3&&remote.reload<.4`),"weapon-specific reload "+id);
+  for(let i=0;i<10;i++){await sleep(25);b.run("tickPeers(.025,performance.now())")}
+  assert(b.run(`(()=>{const p=peerPose(remote),idle=peerPose({...remote,visReload:0,visSwap:0,swapAge:99});return p.weaponId===${id}&&p.handling.phase>.3&&len(sub(p.nodes[8],idle.nodes[8]))+len(sub(p.nodes[9],idle.nodes[9]))>.1})()`),"replicated reload pose "+id);
+ }
  b.run("const trusted=remote.color;applyPeerState(remote,{...remote,color:'red',x:remote.goal[0],y:remote.goal[1],z:remote.goal[2]},performance.now(),'direct')");
  assert(b.run("remote.color===trusted"));
  b.run("const c=pvpInfo(remote.id),corpse=corpseFor(remote.id,c,V(0,0,1),.01);disconnect(corpse,2,V(0,0,1),.1)");

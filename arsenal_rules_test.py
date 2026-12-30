@@ -53,4 +53,7 @@ assert attack(r,a,26,"mineBlast",11.1,[claim(a,0,[0,1,0])],q,gid=e["gid"])["hits
 r,a,b,c=setup();e=attack(r,a,27,"launch");q=[0,0,-1]
 h=attack(r,a,27,"shock",10.05,[claim(a,0,[0,1,0]),claim(b,0,[0,1,-3])],q,gid=e["gid"])
 assert h["hits"] and a["combat"]["hp"]>96 and b["combat"]["air_until"]>11.7
+r,a,b,c=setup();b["combat"]["shield"]=50;e=attack(r,a,27,"launch")
+h=attack(r,a,27,"shock",10.05,[claim(b,0,[0,1,-3])],[0,0,-1],gid=e["gid"])
+assert h["hits"][0]["shielded"] and b["combat"]["hp"]==100 and b["combat"]["knock_until"]>11.7 and b["combat"]["air_until"]>11.7
 print("Validated all 10 weapons: gun ranges, oil direct impact/DoT/slow, saw piercing/dedup, melee variants, mine arming/self-gib, shock air control.")

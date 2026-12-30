@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.55.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.56.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -52,5 +52,6 @@ await until(()=>b.run("specialProjectiles.some(x=>x.id===SHOCK)"),"remote shock 
 for(let i=0;i<45;i++){a.run("updateSpecial(1/120)");await sleep(9)}
 await until(()=>b.run("blasts.some(v=>v.shock)"),"confirmed impact shock");
 assert(a.run("!specialProjectiles.some(x=>x.id===SHOCK)"));
+await until(()=>b.run("player.vy>=3.5&&pvpInfo(net.id).airUntil>0"),"enemy vertical launch");
 console.log("Oil, staggered star burst, and immediate shock impact replicated through live websocket.");
 }finally{for(const c of clients)c.leave()}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -313,6 +313,9 @@ def resolve(room,p,d,now=None):
         scale=allowed/total
         if guarded:scale*=.12 if ts["weapon"]==5 else .20
         if tc["shield"]>0:
+            if kind=="shock":
+                tc["knock_until"]=max(tc.get("knock_until",0),now+1.8)
+                if t is not p:tc["air_until"]=max(tc.get("air_until",0),now+1.8)
             tc["shield"]=max(0,tc["shield"]-total*scale)
             for g in gs:g["damage"]=0
             results.append({"id":ts["id"],"body":public(t),"groups":gs,"shielded":True,"killed":False})
