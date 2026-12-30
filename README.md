@@ -248,3 +248,8 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Floor 1: three new room doorways. Floor 2: six added doorways, two crossed-out doorways closed. Floor 3: four doorways added and four full-height corridor walls added at the dark green marks.
 - All 53 room doorways and four extra walls use real collision geometry. All room tiles remain connected; the staircase, lift, facade and gondola remain unchanged.
 - Multiplayer collision protocol 21; refresh browsers.
+
+## v0.45 — Skyscraper exterior and major visual fixes
+- Twenty additional decorative storeys extend the tower to a physical street 72 m below the three playable floors. Street markings, lamps, a layered night city skyline and procedural lit facade windows are batched or shader-rendered.
+- Broken lower stairs and the elevator shaft continue to street level. Ragdolls gib on first street contact; exterior hazards allow 6.5 seconds for the death camera before respawn. Elevator crush timing is unchanged.
+- All 53 marked doors, four extra corridor walls and the three playable floor layouts remain unchanged. Collision protocol 22; refresh every browser.

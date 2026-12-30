@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.44.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.45.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -86,6 +86,13 @@ set(0,15.3,0);run("for(let i=0;i<180;i++)skyLadder(1/120,true)");near(pos()[1],3
 run("skyExplosion(V(16.2,4.77,-1.8))");assert(run("skyState.doors.includes(1)"));
 set(8.1,-5.4,3.6);run("for(let i=0;i<155;i++)updateVertical(1/120,false)");console.log("drop",pos());near(pos()[1],0,"floor drop");
 set(0,17.3,0);run("for(let i=0;i<140;i++){updateVertical(1/120,false);skyTick(1/120)}");assert(run("player.body.hp===0"),"fall hazard");
+const checkImpact=label=>{
+ assert(run("!pvp.deathCamera.corpse.gibbed"),label+" gibs prematurely");
+ const q=r(`(()=>{let t=pvp.deathCamera.corpse,i=0;for(;i<780&&!t.gibbed;i++)stepCorpse(t,1/120);return {gib:t.gibbed,seconds:i/120,min:Math.min(...t.nodes.map(n=>n[1])),limbs:t.detached.size}})()`);
+ console.log(label,q);assert(q.gib&&q.min< -71.5&&q.limbs>=8&&q.seconds<6.5,label+" street impact");
+};
+assert(run("supportHeight(0,17.3,-3)===SKY_STREET"),"street support");
+checkImpact("Window fall");
 run("render()");console.log("Skyscraper geometry, spawn/pickup pads, lift cycle, ladder, destructibility and drop passed.");
 // A breached landing above the elevator lets the player drop on the roof.
 run("skyState=skyInitial();skyLiftY=0;skyDynamic=skyDynamicAt(skyTiming(skyState,skyClock()));skyExplosion(V(16.2,4.77,-1.8))");
@@ -96,6 +103,8 @@ step(.025,0,38);run("for(let i=0;i<100;i++)updateVertical(1/120,false)");console
 run("skyState={...skyState,from:1,to:1,dir:1};skyLiftY=3.6;skyDynamic=skyDynamicAt(skyTiming(skyState,skyClock()))");
 set(16.72,-1.8,6.33);run("skyReceive({...skyState,from:1,to:2,start:skyClock()});for(let i=0;i<310&&player.body.hp>0;i++){simTime+=1/120;skyTick(1/120);updateVertical(1/120,false)}");assert(run("player.body.hp===0&&pvp.deathCamera.corpse.gibbed"),"roof crush");
 run("skyState={...skyInitial(),from:2,to:2,doors:[0]};skyLiftY=7.2;skyDynamic=skyDynamicAt(skyTiming(skyState,skyClock()))");set(15,-1.8,0);step(.025,0,100);run("for(let i=0;i<200&&player.body.hp>0;i++){updateVertical(1/120,false);skyTick(1/120)}");assert(run("player.body.hp===0"),"shaft fall");
+checkImpact("Elevator shaft fall");
+set(-29.4,-5.2,0);step(.025,0,252);run("for(let i=0;i<180&&player.body.hp>0;i++){updateVertical(1/120,false);skyTick(1/120)}");assert(run("player.body.hp===0"),"broken staircase fall");checkImpact("Stairwell fall");
 run("skyState=skyInitial();skyDynamic=skyDynamicAt(skyTiming(skyState,skyClock()));botNav=botBuildNav()");
 for(const [a,b] of [[[-12.6,0,-1.8],[-9,3.6,-5.4]],[[-9,3.6,-5.4],[-9,7.2,-5.4]]]){
  const q=r(`(()=>{const a=botNearest(...${JSON.stringify(a)}),b=botNearest(...${JSON.stringify(b)}),p=botPath(a,b);return {a:!!a,b:!!b,ok:p.at(-1)===b,n:p.length}})()`);console.log("bot path",q);assert(q.ok,"bot stair path");

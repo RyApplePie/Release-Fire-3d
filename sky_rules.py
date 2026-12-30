@@ -74,7 +74,7 @@ def hazard(room,p,now):
     # A roof rider must occupy the moving cabin footprint, not the upper landing.
     crush=inside(s["x"],s["z"]) and feet>lift+2.63 and feet+1.77>10.72
     if feet>=-2.6 and not crush:return None
-    c["hp"]=0.;c["shield"]=0;c["deaths"]+=1;c["dead_until"]=now+combat.RESPAWN_SECONDS
+    c["hp"]=0.;c["shield"]=0;c["deaths"]+=1;c["dead_until"]=now+(combat.RESPAWN_SECONDS if crush else 6.5)
     c["protected_until"]=0.;c["scope_start"]=None
     if crush:c["detached"]=sorted(set(c["detached"])|set(range(2,len(combat.SEG_REGION))))
     body=combat.public(p)
