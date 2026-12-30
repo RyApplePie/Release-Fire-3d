@@ -273,3 +273,8 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Purpose-built assemblies in all 26 rooms: reception counter, security monitoring stations, workstation desks with chairs, monitors and accessories, waiting sofas, archive cabinets, equipment shelves, lockers, printing stations, server racks, break-room appliances, executive desks, central multi-seat workstation clusters, lounge groups, meeting tables, walnut consoles and planters.
 - 128 furniture assemblies, built from original stylised geometry sized for the 1.77 m player. Major components have physical collision and projectile surfaces; accents are static batched details.
 - Placement reserves all cell-center walking lanes, door and window approaches, spawn/power pads, and vertical openings. Regression tests validate 340 walk routes, 29 window approaches, all existing 53 doors and staircase/lift routes. Protocol 25; refresh all clients.
+
+## v0.50 — Skyscraper body-height cover
+- Added freestanding 1.91 m acoustic partitions, storage cabinets and executive privacy screens in available room space, plus a full-height cupboard in the narrow executive waiting room.
+- Office workpods have 1.90 m solid dividers; selected lounge seats have 1.88 m privacy backs; filing cabinets reach 1.86 m. Original furnishings, materials and routes are retained.
+- Cover is solid to players, projectiles and ragdolls. Collision layout is deterministic. Multiplayer protocol 26 requires all players to refresh.

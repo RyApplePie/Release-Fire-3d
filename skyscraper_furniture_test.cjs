@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.49.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.50.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -65,3 +65,32 @@ assert.equal(outcome.blocked.length,0,"blocked room route "+JSON.stringify(outco
 let before=json("skyFurniturePlaced");run("selectMap('yard');selectMap('skyscraper')");assert.deepEqual(json("skyFurniturePlaced"),before,"deterministic furniture");
 assert(run("staticBatches.length<140"),"static batches too numerous");
 console.log("Furniture placement, room routes, window approaches, material batches and determinism passed.");
+
+// Body-height cover is physical, not merely decorative. Test both directions
+// on each added object's centerline and at lower, torso and eye heights.
+const cover=json("skyCoverPlaced");
+assert(cover.length>=20,"too little extra cover");
+const coverRooms=json(`(()=>{const good=[],missing=[];
+ for(let f=0;f<3;f++)for(const room of Object.keys(SKY_ROOM_PROGRAMS[f])){
+  const y=f*SKY_H;
+  const items=skyFurniturePlaced.filter(p=>p.floor===f&&p.room===room).concat(skyCoverPlaced.filter(p=>p.floor===f&&p.room===room));
+  const found=items.some(p=>solids.some(b=>Math.abs(b.c[0]-p.x)<=p.rx+.02&&Math.abs(b.c[2]-p.z)<=p.rz+.02&&b.c[1]-b.s[1]/2<=y+.02&&b.c[1]+b.s[1]/2>=y+1.65&&Math.max(b.s[0],b.s[2])>=.47))||items.some(p=>p.type==="uppercupboard");
+  (found?good:missing).push([f,room]);
+ }
+ return {good,missing};
+})()`);
+assert.equal(coverRooms.missing.length,0,"rooms without tall cover "+JSON.stringify(coverRooms.missing));
+const hits=json(`(()=>{const missing=[];let rays=0;for(const p of skyCoverPlaced){
+ const y=p.floor*SKY_H;
+ for(const h of [.15,.95,1.65])for(const sign of [-1,1]){
+  const depth=p.dx?p.rx:p.rz;
+  const o=V(p.x+p.dx*sign*(depth+.08),y+h,p.z+p.dz*sign*(depth+.08));
+  const dir=V(-p.dx*sign,0,-p.dz*sign);
+  rays++;
+  if(raycast(o,dir,true).dist>depth*2+.12)missing.push([p.floor,p.room,h,sign]);
+ }
+ }
+ return {missing,rays};
+})()`);
+assert.equal(hits.missing.length,0,"cover not solid "+JSON.stringify(hits.missing));
+console.log("Standing cover in",coverRooms.good.length,"rooms;",cover.length,"new assemblies;",hits.rays,"physical ray checks passed.");
