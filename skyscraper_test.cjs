@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.56.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.57.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -106,6 +106,11 @@ run("skyInteract();for(let i=0;i<310;i++){simTime+=1/120;skyTick(1/120);updateVe
 run("skyInteract();for(let i=0;i<310;i++){simTime+=1/120;skyTick(1/120);updateVertical(1/120,false)}");near(pos()[1],0,"lift return2");
 run("skyShatter(['g0','g1'])");assert(run("!skyDynamic.some(b=>b.pane==='g0')"));
 set(0,15.3,0);run("for(let i=0;i<180;i++)skyLadder(1/120,true)");near(pos()[1],3.6,"ladder");
+assert(run("skyPanes.some(b=>b.pane==='gn1')&&skyPanes.some(b=>b.pane==='gn2')"));
+run("skyShatter(['gn1','gn2'])");assert(run("!skyDynamic.some(b=>b.pane==='gn1'||b.pane==='gn2')"));
+assert(run("Math.abs(supportHeight(0,-15.4,3.61)-3.6)<.02"));
+set(0,-15.3,3.6);run("for(let i=0;i<180;i++)skyLadder(1/120,true)");near(pos()[1],7.2,"north ladder");
+set(0,-14.75,7.2);run("for(let i=0;i<12;i++)movePlayer(0,.065)");assert(run("player.z>-14.4"),"north landing enters third floor");
 run("skyExplosion(V(16.2,4.77,-1.8))");assert(run("skyState.doors.includes(1)"));
 set(8.1,-5.4,3.6);run("for(let i=0;i<155;i++)updateVertical(1/120,false)");console.log("drop",pos());near(pos()[1],0,"floor drop");
 set(0,17.3,0);run("for(let i=0;i<140;i++){updateVertical(1/120,false);skyTick(1/120)}");assert(run("player.body.hp===0"),"fall hazard");

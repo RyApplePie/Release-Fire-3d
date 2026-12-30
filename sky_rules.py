@@ -16,6 +16,7 @@ for f in range(3):
         PANES[f"e{f}-{r}"]=(19.8,y,-12.6+r*3.6)
         PANES[f"w{f}-{r}"]=(-19.8,y,-12.6+r*3.6)
     if f<2:PANES[f"g{f}"]=(0,f*H+1.3,14.4)
+    if f>0:PANES[f"gn{f}"]=(0,f*H+1.3,-14.4)
 
 def initial():
     return {"from":0,"to":0,"start":0,"dir":1,"doors":[],"windows":[],"props":{}}

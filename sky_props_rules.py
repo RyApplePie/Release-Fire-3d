@@ -43,12 +43,12 @@ def hit(states,p,damage,d,now,force=0):
     return True
 def attack(room,d,result,now):
     if "sky" not in room:return False
-    states=room["sky"].setdefault("props",{});kind=result["kind"];origin=result["origin"];changed=False
+    states=room["sky"].setdefault("props",{});kind=result["kind"];origin=result["origin"];changed=False;mult=room.get("settings",{}).get("damage",1)
     if kind in ("rocket","explode","mineBlast"):
         for p in PROPS.values():
             q=pose(p,states,now)[0] if p["type"]=="chair" else p["c"]
             dist=math.dist(q,origin)
-            if dist<5 and math.floor((q[1]+.01)/3.6)==math.floor((origin[1]+.01)/3.6):changed|=hit(states,p,220*(1-dist/5),[a-b for a,b in zip(q,origin)],now,5*(1-dist/5))
+            if dist<5 and math.floor((q[1]+.01)/3.6)==math.floor((origin[1]+.01)/3.6):changed|=hit(states,p,220*(1-dist/5)*mult,[a-b for a,b in zip(q,origin)],now,5*(1-dist/5))
     elif kind in ("gun","melee"):
         weap=result.get("weapon")
         if kind=="melee":
@@ -70,7 +70,7 @@ def attack(room,d,result,now):
             v=[a-b for a,b in zip(q,origin)];dist=math.sqrt(sum(a*a for a in v));forward=sum(a*b for a,b in zip(v,direction))
             extent=math.sqrt(sum(a*a for a in p["s"]))/2
             if dist>reach+extent or forward < -extent or math.sqrt(max(0,dist**2-forward**2))>extent+.45+max(0,forward)*(.17 if weap in (1,8,15) else .055):continue
-            used.add(ident);left-=n;changed|=hit(states,p,max(8,damage)*n,direction,now,4.5 if kind=="melee" and move=="kick" else 0)
+            used.add(ident);left-=n;changed|=hit(states,p,max(8,damage)*n*mult,direction,now,4.5 if kind=="melee" and move=="kick" else 0)
     return changed
 def push(room,player,d,now):
     if "sky" not in room or d.get("life")!=player["combat"]["life"] or player["combat"]["hp"]<=0 or not player["state"]["ready"]:return False

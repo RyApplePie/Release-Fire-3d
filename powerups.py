@@ -19,7 +19,8 @@ def spawn(room,slot):
 
 def init(room):
     room.update(power_pickups={},power_slots={},laser_charges={},power_next=0)
-    for slot in range(3):spawn(room,slot)
+    if room.get("settings",{}).get("powerups",True):
+        for slot in range(3):spawn(room,slot)
 
 def grant(c,kind,now):
     if kind=="shield":c["shield"]=50
@@ -28,6 +29,7 @@ def grant(c,kind,now):
     else:c["laser"]=True
 
 def start(room,p,d,now):
+    if not room.get("settings",{}).get("powerups",True):return None
     c=p["combat"];s=p["state"];ident=s["id"]
     if not s["ready"] or c["hp"]<=0 or not c["laser"] or ident in room["laser_charges"] or d.get("life")!=c["life"]:return None
     direction=combat.vec(d.get("dir"))
@@ -56,6 +58,7 @@ def finish(room,p,ch,now):
     return {"type":"attack","kind":"laser","weapon":6,"attacker":s["id"],"origin":origin,"dir":direction,"hits":hits,"protected":protected,"score":combat.public(p)}
 
 def tick(room,now):
+    if not room.get("settings",{}).get("powerups",True):return []
     events=[]
     for ident,ch in list(room["laser_charges"].items()):
         p=room["players"].get(ident)

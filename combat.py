@@ -109,6 +109,7 @@ def valid_claims(room,p,claims,origin,limit,reach,blast=False,all_segments=False
 def resolve(room,p,d,now=None):
     now=time.monotonic() if now is None else now
     c=p["combat"];s=p["state"];kind=d.get("kind");weapon=d.get("weapon")
+    rules=room.get("settings",{});unlimited=rules.get("ammo","off");mult=rules.get("damage",1)
     if type(weapon) is not int or not 0<=weapon<=27 or not s["ready"]:return None
     origin=vec(d.get("origin"));direction=vec(d.get("dir"));move=d.get("move","")
     if direction is None:return None
@@ -131,10 +132,10 @@ def resolve(room,p,d,now=None):
         else:
             supply={14:"molotovs",16:"medical",17:"gas",26:"mines",27:"shocks"}.get(weapon)
             if weapon==19 and d.get("oil") is not True:return None
-            if supply and c[supply]<=0:return None
+            if supply and c[supply]<=0 and unlimited!="all":return None
             if not permit(p,d,now,{9:1.15,10:.75,14:.8,16:.8,17:.8,19:1.05,21:.85,26:.8,27:.8}[weapon]):return None
             p["special_burst"]=(now,weapon)
-            if supply:c[supply]-=1
+            if supply and unlimited!="all":c[supply]-=1
         gid=d["attack"];pending_map[gid]={"time":now,"origin":origin,"weapon":weapon,"life":c["life"],"zone":None,"last":0,"seen":set()}
         c["protected_until"]=0.
         return {"type":"attack","kind":"launch","attacker":s["id"],"weapon":weapon,"origin":origin,"dir":direction,"gid":gid,"hits":[],"score":public(p)}
@@ -237,7 +238,7 @@ def resolve(room,p,d,now=None):
                 delay=1/(8+16*ramp)
             if weapon==23:
                 step=d.get("starStep")
-                if type(step) is not int or step not in (1,2,3) or c.get("stars_used",0)>=60:return None
+                if type(step) is not int or step not in (1,2,3) or c.get("stars_used",0)>=60 and unlimited=="off":return None
                 if step!=1 and (c.get("star_step",0)!=step-1 or now-c.get("star_last",0)>1):return None
                 if step==1 and c.get("star_step",0) in (1,2) and now-c.get("star_last",0)<.30:return None
                 if step==3:delay=.46
@@ -252,7 +253,7 @@ def resolve(room,p,d,now=None):
             else:c["scope_start"]=None
             groups=valid_claims(room,p,d.get("claims"),origin,pellets,GUN_RANGES.get(weapon,80))
             if weapon==23:
-                c["stars_used"]=c.get("stars_used",0)+1
+                if unlimited=="off":c["stars_used"]=c.get("stars_used",0)+1
                 c["star_step"]=step;c["star_last"]=now
         elif kind=="melee" and weapon in MELEE_SLOTS and move in MELEE_SLOTS[weapon]:
             damage,reach,delay=MELEE[move];cap={4:26,5:45,12:45,13:35,24:48,25:135}[weapon]
@@ -262,9 +263,9 @@ def resolve(room,p,d,now=None):
                 c["lunge_until"]=now+2.4
             groups=valid_claims(room,p,d.get("claims"),origin,1,reach)
         elif kind=="throw" and weapon==6:
-            if c["grenades"]<=0 or not permit(p,d,now,.8):return None
+            if c["grenades"]<=0 and unlimited!="all" or not permit(p,d,now,.8):return None
             c["protected_until"]=0.
-            c["grenades"]-=1
+            if unlimited!="all":c["grenades"]-=1
             gid=d["attack"];p["grenades_pending"][gid]=(now,origin)
             return {"type":"attack","kind":"throw","attacker":s["id"],"weapon":6,"origin":origin,"dir":direction,"gid":gid,"hits":[],"score":public(p)}
         else:return None
@@ -310,7 +311,7 @@ def resolve(room,p,d,now=None):
             # actually fully charged headshot can eliminate a full-health target.
             ceiling=100 if any(g["seg"]==2 for g in gs) else 80 if any(g["seg"]==0 for g in gs) else 68
             allowed=100 if charged_head else min(99.9,allowed+(ceiling-allowed)*charge)
-        scale=allowed/total
+        scale=allowed/total*mult
         if guarded:scale*=.12 if ts["weapon"]==5 else .20
         if tc["shield"]>0:
             if kind=="shock":
@@ -369,9 +370,9 @@ def tick_arsenal(room,now):
         if now<tc["protected_until"]:continue
         owner=room["players"].get(tc.get("burn_owner"))
         if tc["shield"]>0:
-            tc["shield"]=max(0,tc["shield"]-3);amount=0
+            tc["shield"]=max(0,tc["shield"]-3*room.get("settings",{}).get("damage",1));amount=0
         else:
-            amount=min(3,tc["hp"]);tc["hp"]=max(0,tc["hp"]-amount);tc["damage"][1]=min(100,tc["damage"][1]+amount);tc["segment"][0]+=amount
+            amount=min(3*room.get("settings",{}).get("damage",1),tc["hp"]);tc["hp"]=max(0,tc["hp"]-amount);tc["damage"][1]=min(100,tc["damage"][1]+amount);tc["segment"][0]+=amount
         killed=tc["hp"]<=.00001
         if killed:
             tc["hp"]=0;tc["deaths"]+=1;tc["dead_until"]=now+RESPAWN_SECONDS
