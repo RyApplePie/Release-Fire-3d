@@ -262,3 +262,9 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 ## v0.47 — Skyscraper interior wall cap fix
 - Interior room partitions and doorway lintels stop at the underside of the next 18 cm slab, preventing coplanar wall tops appearing through the floor above. Exterior, shaft and stairwell seam closures and wider landings remain intact.
 - Regression test validates all 275 partition caps, alongside the existing seam and traversal checks. Collision protocol 24; refresh all clients.
+
+## v0.48 — Skyscraper texture overhaul
+- Reception: dark grey granite grid, pale plaster walls and charcoal base trim. Offices: alternating blue-grey carpet tiles, off-white painted walls and grey skirting. Executive lounge: walnut herringbone flooring, warm plaster and brass-accented walnut wainscot.
+- Stairwell: light terrazzo stone, dark anti-slip strips and painted walls. Elevator: walnut panelling and matching parquet floor; textured walls track the moving cabin. Added acoustic-tile ceiling treatment.
+- Original procedural materials reuse the existing mipmapped grain textures; no external downloads or texture uploads per frame. The five maps' collision geometry, door layouts, lift and hazards remain unchanged. Protocol 24 remains compatible (refresh to see textures).
+- Tested actual GLES shader compilation/linking/rendered material samples, collision equivalence against v0.47, and the original Skyscraper tests.
