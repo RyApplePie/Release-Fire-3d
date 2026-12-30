@@ -253,3 +253,8 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Twenty additional decorative storeys extend the tower to a physical street 72 m below the three playable floors. Street markings, lamps, a layered night city skyline and procedural lit facade windows are batched or shader-rendered.
 - Broken lower stairs and the elevator shaft continue to street level. Ragdolls gib on first street contact; exterior hazards allow 6.5 seconds for the death camera before respawn. Elevator crush timing is unchanged.
 - All 53 marked doors, four extra corridor walls and the three playable floor layouts remain unchanged. Collision protocol 22; refresh every browser.
+
+## v0.46 — Skyscraper seams and stair landings
+- Continuous walls now bridge the full floor-to-floor height, sealing the facade, stair annex and elevator shaft seams while retaining the marked door/window openings.
+- West and east stair turning platforms are now 2.4 m and 2.2 m deep (previously 2.0 m and 0.8 m). Both flights retain 22 steps; the broken stair starts at the new landing edge.
+- Regression tests cover all seam heights, landing clearance and the complete floor-to-floor turning route, including original street-impact hazards. Collision protocol 23; refresh all clients.

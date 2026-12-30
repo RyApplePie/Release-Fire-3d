@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.45.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.46.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -75,6 +75,23 @@ console.log("Verified 53 marked doorways and",checked-53,"solid unmarked room bo
 console.log("spawn",pos(),r("BOT_PADS.skyscraper"));
 for(const [x,y,z] of r("BOT_PADS.skyscraper")){const q=run(`!playerCollision(${x},${z},${y},false)&&Math.abs(supportHeight(${x},${z},${y}-EYE_HEIGHT+.02)-(${y}-EYE_HEIGHT))<.02`);assert(q,"bad spawn "+[x,y,z])}
 for(const [x,y,z] of r("POWER_PADS.skyscraper"))assert(run(`!playerCollision(${x},${z},${y}+EYE_HEIGHT,false)&&Math.abs(supportHeight(${x},${z},${y}+.02)-${y})<.02`),"bad pad "+[x,y,z]);
+// All inter-storey seam bands are now filled even where floor slabs have openings.
+for(const y of [3.46,3.52,3.58,7.06,7.12,7.18,10.66,10.72,10.78]){
+ for(const [o,d] of [
+ [[21,y,-1.8],[-1,0,0]], // rear of the elevator shaft
+ [[-32,y,-4],[1,0,0]], // stair annex west face
+ [[-25,y,-8],[0,0,1]], // stair annex north face
+ [[-25,y,4.5],[0,0,-1]], // stair annex south face
+ [[0,y,-15.4],[0,0,1]], [[0,y,15.4],[0,0,-1]],
+ [[18.3,y,-1.8],[0,0,-1]], [[18.3,y,-1.8],[0,0,1]], // shaft side walls
+ [[15,y,-1.8],[1,0,0]], // shaft landing lintel
+ ])assert(run(`raycast(${JSON.stringify(o)},${JSON.stringify(d)},true).dist<2`),"open seam "+JSON.stringify(o)+" "+JSON.stringify(d));
+}
+// Landings support two players side by side, with standing headroom throughout the turn.
+for(const y of [0,3.6,7.2])for(const x of [-30.4,-29.0,-21.55,-20.3])for(const z of [-6.2,-5.1,-3.6,-2.1,-.5,.8,2.7]){
+ assert(run(`!playerCollision(${x},${z},${y}+EYE_HEIGHT,false)&&Math.abs(supportHeight(${x},${z},${y}+.02)-${y})<.02`),"landing clearance "+[x,y,z]);
+}
+set(-21.2,-1.4,3.6);step(0,-.025,152);near(pos()[1],3.6,"second-floor turn");near(pos()[2],-5.2,"second-floor turn distance");
 set(-29.6,-1.4,0);step(.025,0,368);console.log("stairs 1",pos());near(pos()[1],3.6,"stairs 1");
 set(-20.2,-5.2,3.6);step(-.025,0,368);console.log("stairs 2",pos());near(pos()[1],7.2,"stairs 2");
 set(18,-1.8,0);run("skyInteract()");assert(run("skyState.to===1"));run("for(let i=0;i<310;i++){simTime+=1/120;skyTick(1/120);updateVertical(1/120,false)}");console.log("lift ride",pos());near(pos()[1],3.6,"lift ride");
