@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const code=fs.readFileSync('Release_Fire_3D_v0.48.html','utf8').split('<script>\n')[1].split('\n</script>')[0];
+const code=fs.readFileSync('Release_Fire_3D_v0.49.html','utf8').split('<script>\n')[1].split('\n</script>')[0];
 const listeners={doc:{},win:{},canvas:{}},elements={};
 const gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true},{get:(o,k)=>k in o?o[k]:(typeof k==="string"&&k.toUpperCase()===k?0:(...args)=>({}))});
 let focused=true,captures=0;

@@ -268,3 +268,8 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Stairwell: light terrazzo stone, dark anti-slip strips and painted walls. Elevator: walnut panelling and matching parquet floor; textured walls track the moving cabin. Added acoustic-tile ceiling treatment.
 - Original procedural materials reuse the existing mipmapped grain textures; no external downloads or texture uploads per frame. The five maps' collision geometry, door layouts, lift and hazards remain unchanged. Protocol 24 remains compatible (refresh to see textures).
 - Tested actual GLES shader compilation/linking/rendered material samples, collision equivalence against v0.47, and the original Skyscraper tests.
+
+## v0.49 — Skyscraper room furnishings
+- Purpose-built assemblies in all 26 rooms: reception counter, security monitoring stations, workstation desks with chairs, monitors and accessories, waiting sofas, archive cabinets, equipment shelves, lockers, printing stations, server racks, break-room appliances, executive desks, central multi-seat workstation clusters, lounge groups, meeting tables, walnut consoles and planters.
+- 128 furniture assemblies, built from original stylised geometry sized for the 1.77 m player. Major components have physical collision and projectile surfaces; accents are static batched details.
+- Placement reserves all cell-center walking lanes, door and window approaches, spawn/power pads, and vertical openings. Regression tests validate 340 walk routes, 29 window approaches, all existing 53 doors and staircase/lift routes. Protocol 25; refresh all clients.
