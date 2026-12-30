@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.51.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.52.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -112,15 +112,15 @@ for(const l of lighting){assert(l.fixtures>25);assert.equal(l.rooms.length,0,"ro
 assert(run("skyLightPixels.length===512*512*4"));
 assert(run("skyViewLight([-10,5.25,-10])[2]>skyViewLight([-10,5.25,-10])[0]"),"office tint");
 assert(run("skyViewLight([-10,8.85,-10])[0]>skyViewLight([-10,8.85,-10])[2]"),"executive tint");
-assert(run("(()=>{const p=skyLightPixels;selectMap('yard');selectMap('skyscraper');return p===skyLightPixels})()"),"atlas uploaded once");
+assert(run("(()=>{const p=skyLightPixels;selectMap('yard');selectMap('skyscraper');return p.every((v,i)=>v===skyLightPixels[i])})()"),"atlas deterministic on map reload");
 run("render()");
 console.log("Baked lighting and AO coverage:",lighting);
 
-const oldFile=fs.existsSync("Release_Fire_3D_v0.50.html")?"Release_Fire_3D_v0.50.html":"../rf-v50/Release_Fire_3D_v0.50.html";
+const oldFile=fs.existsSync("Release_Fire_3D_v0.51.html")?"Release_Fire_3D_v0.51.html":"../rf-v51/Release_Fire_3D_v0.51.html";
 const previous=client("Previous","skyscraper",fs.readFileSync(oldFile,"utf8").split('<script>\n')[1].split('\n</script>')[0]);
-for(const name of ["solids","roundSolids","walkZones","skyFurniturePlaced","skyCoverPlaced","skyPanes","skyDynamic"])assert.equal(previous.run("JSON.stringify("+name+")"),run("JSON.stringify("+name+")"),name+" geometry changed");
+for(const name of ["solids","roundSolids","walkZones","skyFurniturePlaced","skyCoverPlaced","skyPanes","skyDynamic"])assert.equal(previous.run("JSON.stringify("+name+")"),run("JSON.stringify("+name+",(k,v)=>k==='skyOwner'?undefined:v)"),name+" geometry changed");
 for(const map of ["yard","city","crossfire","range"]){
  previous.run("selectMap('"+map+"')");run("selectMap('"+map+"')");
  for(const name of ["solids","roundSolids","walkZones","decor"])assert.equal(previous.run("JSON.stringify("+name+")"),run("JSON.stringify("+name+")"),map+" "+name+" changed");
 }
-console.log("Collision geometry exactly matches v0.50, and other maps' decor is unchanged.");
+console.log("Initial collision geometry exactly matches v0.51, and other maps' decor is unchanged.");

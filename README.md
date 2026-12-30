@@ -283,3 +283,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Neutral reception, cooler office lighting, warmer executive fixtures, muted stairwell lights, warm moving elevator, soft blue spill from windows.
 - The standalone HTML bakes a single 512×512 RGBA atlas once from the room plan, fixture positions, windows and static solid footprints. It approximates contact occlusion near walls and furniture without screen-space AO or shadow-map passes. Characters and viewmodel respond to local light; room fixtures are decorative only.
 - Short muzzle and explosion flashes brighten nearby surfaces using one bounded dynamic light. Dynamic light does not cast shadows; no changes to gameplay or collision. Protocol 26 remains compatible.
+
+## v0.52 — Skyscraper interactive objects
+- Room plaques, hallway noticeboards, office accessories and 11 wall-mounted extinguishers.
+- 152 breakable ceiling fixtures, 124 destructible furniture/cover assemblies and 61 movable chairs. Furniture has hit points; destruction removes the original mesh and collision and scatters limited visual debris.
+- Lights switch off locally, with affected-floor lighting and occlusion rebaked on demand. Extinguishers release a temporary translucent white powder cloud without the mustard-gas health, vision or AI effects.
+- Chairs use lightweight rolling, friction-like ease-out and a tipped pose on strong strikes; collisions stop motion at structural obstacles. Players can push them and bullets, melee and explosions can move them. This is bounded approximation rather than a full rigid-body stack simulation.
+- Room-authoritative prop state, validated attacks, chair pushes and late-join snapshots; the deterministic prop manifest is shipped with the relay. Protocol 27.

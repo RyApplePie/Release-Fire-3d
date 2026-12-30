@@ -1,4 +1,4 @@
-"""Release Fire 3D v0.51 - movement-only room relay, Python 3.10+."""
+"""Release Fire 3D v0.52 - movement-only room relay, Python 3.10+."""
 import argparse
 import asyncio
 import json
@@ -11,13 +11,14 @@ from aiohttp import web, WSMsgType
 import combat
 import powerups
 import sky_rules
+import sky_props_rules
 
-PROTOCOL = 26
+PROTOCOL = 27
 MAX_PLAYERS = 8
 MAX_ROOMS = 8
 TICK_HZ = 50
 TICK = 1 / TICK_HZ
-VERSION = "0.51"
+VERSION = "0.52"
 MAX_CONNECTIONS = 32
 ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 # Authored, collision-tested map spawn pads: x, eye height, z, inward yaw.
@@ -57,7 +58,7 @@ def choose_spawn(room, player=None):
         return (distance, pad != (player or {}).get("last_spawn"))
     return max(pads, key=score)
 
-HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.51.html")
+HTML = Path(__file__).resolve().with_name("Release_Fire_3D_v0.52.html")
 PACKED_KEYS = ("id", "name", "x", "y", "z", "yaw", "pitch", "weapon", "walk", "aim", "guard", "move", "phase", "shots", "ready", "t", "life", "crouched", "color", "reload", "swap")
 PLAYER_COLORS = {"red", "blue", "green", "gold", "purple", "orange", "teal", "white"}
 MOVE_NAMES = {"", "jab", "hook", "swing", "poke", "kick", "throw", "batSwing", "batHeavy", "slash", "stab"}
@@ -133,7 +134,7 @@ def make_app(html=HTML):
 
     async def index(request):
         if not html.is_file():
-            return web.Response(status=404, text="Keep Release_Fire_3D_v0.51.html next to server.py.")
+            return web.Response(status=404, text="Keep Release_Fire_3D_v0.52.html next to server.py.")
         return web.FileResponse(html, headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "SAMEORIGIN"})
 
     async def health(request):
@@ -175,7 +176,7 @@ def make_app(html=HTML):
             try:
                 data = json.loads(first.data)
                 if not isinstance(data, dict) or data.get("v") != PROTOCOL:
-                    raise ValueError("Incompatible client version. Use v0.51.")
+                    raise ValueError("Incompatible client version. Use v0.52.")
                 kind = data.get("type")
                 name = player_name(data.get("name"))
                 color = data.get("color", "red")
@@ -268,6 +269,10 @@ def make_app(html=HTML):
                             event=powerups.start(room,player,d,now)
                             if event:await room_event(room,event)
                         continue
+                    if d.get("type") == "skyPush":
+                        async with room["combat_lock"]:
+                            if sky_props_rules.push(room,player,d,now*1000):await room_event(room,sky_rules.event(room))
+                        continue
                     if d.get("type") == "skyInteract":
                         event=sky_rules.interact(room,player,d,now*1000)
                         if event:await room_event(room,event)
@@ -277,7 +282,7 @@ def make_app(html=HTML):
                             event = combat.resolve(room, player, d, now) if player["state"]["id"] not in room["laser_charges"] or d.get("kind") in ("explode","rocket","bolt","ignite","burn","utility","heal","gas") else None
                             if event is not None:
                                 await room_event(room, event)
-                                sky=sky_rules.attack(room,d,event)
+                                sky=sky_rules.attack(room,d,event,now*1000)
                                 if sky:await room_event(room,sky)
                         continue
                     if d.get("type") != "state":
@@ -400,7 +405,7 @@ def make_app(html=HTML):
         await asyncio.gather(*(ws.close(code=1001, message=b"Server shutting down") for ws in list(sockets)), return_exceptions=True)
 
     app.router.add_get("/", index)
-    app.router.add_get("/Release_Fire_3D_v0.51.html", index)
+    app.router.add_get("/Release_Fire_3D_v0.52.html", index)
     app.router.add_get("/Release_Fire_3D_v0.28.html", index)
     app.router.add_get("/Release_Fire_3D_v0.27.html", index)
     app.router.add_get("/Release_Fire_3D_v0.26.html", index)
@@ -428,7 +433,7 @@ def make_app(html=HTML):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.51 private movement test rooms.")
+    parser = argparse.ArgumentParser(description="Host Release Fire 3D v0.52 private movement test rooms.")
     parser.add_argument("--host", default="0.0.0.0", help="Use 127.0.0.1 for this computer only.")
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8765")))
     args = parser.parse_args()

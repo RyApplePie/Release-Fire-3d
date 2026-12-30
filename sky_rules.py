@@ -1,6 +1,7 @@
 """Shared multiplayer Skyscraper state. All lift calls, pane breaks and hazards are room-owned."""
 import math
 import combat
+import sky_props_rules
 
 H=3.6
 SPAWNS=[(-12.6,1.65,-1.8,1.57),(9,1.65,5.4,-1.57),(0,1.65,-5.4,1.57),(-9,5.25,-5.4,1.57),(9,5.25,1.8,-1.57),(-1.8,5.25,9,-.5),(-9,8.85,-5.4,1.57),(12.6,8.85,5.4,-1.57),(1.8,8.85,9,0)]
@@ -17,7 +18,7 @@ for f in range(3):
     if f<2:PANES[f"g{f}"]=(0,f*H+1.3,14.4)
 
 def initial():
-    return {"from":0,"to":0,"start":0,"dir":1,"doors":[],"windows":[]}
+    return {"from":0,"to":0,"start":0,"dir":1,"doors":[],"windows":[],"props":{}}
 
 def timing(s,now):
     span=abs(s["to"]-s["from"])*1800
@@ -45,7 +46,7 @@ def interact(room,p,d,now):
     s.update({"from":start,"to":target,"start":now,"dir":direction if rider else s["dir"]})
     return event(room)
 
-def attack(room,d,result):
+def attack(room,d,result,now=0):
     if "sky" not in room:return None
     s=room["sky"];before=(len(s["doors"]),len(s["windows"]));origin=result["origin"];kind=result["kind"]
     if kind in ("rocket","explode"):
@@ -63,7 +64,8 @@ def attack(room,d,result):
                 v=[a-b for a,b in zip(PANES[key],origin)];distance=math.sqrt(sum(a*a for a in v))
                 forward=sum(a*b for a,b in zip(v,result["dir"]))
                 if distance<80 and forward>0 and math.sqrt(max(0,distance**2-forward**2))<1.8+forward*.12:s["windows"].append(key)
-    if before!=(len(s["doors"]),len(s["windows"])):return event(room)
+    props=sky_props_rules.attack(room,d,result,now)
+    if props or before!=(len(s["doors"]),len(s["windows"])):return event(room)
     return None
 
 def hazard(room,p,now):
