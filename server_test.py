@@ -7,10 +7,10 @@ async def main():
  async with aiohttp.ClientSession() as s:
   base='http://127.0.0.1:18765'
   async with s.get(base+'/') as r:
-   assert r.status==200 and await r.read()==Path('Release_Fire_3D_v0.43.html').read_bytes()
+   assert r.status==200 and await r.read()==Path('Release_Fire_3D_v0.44.html').read_bytes()
   async with s.get(base+'/health') as r:
    h=await r.json()
-   assert h['version']=='0.43' and h['protocol']==20 and h['tick_hz']==50
+   assert h['version']=='0.44' and h['protocol']==21 and h['tick_hz']==50
   try:
    await s.ws_connect(base+'/ws',origin='https://unrelated.example')
   except aiohttp.WSServerHandshakeError as e:
@@ -28,15 +28,15 @@ async def main():
   finally:await old.close()
   try:
    a=await s.ws_connect(base+'/ws',origin=base);members.append(a)
-   await a.send_json({'v':20,'type':'create','name':'Host','map':'range'})
+   await a.send_json({'v':21,'type':'create','name':'Host','map':'range'})
    welcome=await recv_type(a,'welcome');room=welcome['room'];ids={welcome['id']};spawns={tuple(welcome['spawn'])}
    for i in range(7):
     w=await s.ws_connect(base+'/ws',origin=base);members.append(w)
-    await w.send_json({'v':20,'type':'join','name':f'Peer{i}','room':room,'compact':i==6})
+    await w.send_json({'v':21,'type':'join','name':f'Peer{i}','room':room,'compact':i==6})
     v=await recv_type(w,'welcome');ids.add(v['id']);spawns.add(tuple(v['spawn']))
    assert len(ids)==len(spawns)==8
    over=await s.ws_connect(base+'/ws',origin=base);members.append(over)
-   await over.send_json({'v':20,'type':'join','name':'Ninth','room':room})
+   await over.send_json({'v':21,'type':'join','name':'Ninth','room':room})
    assert 'full' in (await recv_type(over,'error'))['message'].lower()
    print('Passed actual HTML serving, same-origin browser handshake, 8 unique room slots, capacity enforcement and cross-origin rejection.')
    # Compare negotiated full/compact snapshots for the same 8-player room.
@@ -98,7 +98,7 @@ async def main():
 
    # A second consenting peer in a new room cannot receive signals from the first.
    isolated=await s.ws_connect(base+'/ws',origin=base);members.append(isolated)
-   await isolated.send_json({'v':20,'type':'create','name':'Isolated','map':'range','p2p':True})
+   await isolated.send_json({'v':21,'type':'create','name':'Isolated','map':'range','p2p':True})
    other=await recv_type(isolated,'welcome')
    await compact_client.send_json({'type':'signal','to':other['id'],'description':{'type':'offer','sdp':'test'}})
    await compact_client.send_json({'type':'signal','to':welcome['id'],'description':{'type':'offer','sdp':'test'}})

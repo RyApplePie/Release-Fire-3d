@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.43.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.44.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -33,14 +33,21 @@ const step=(dx,dz,n)=>run(`for(let i=0;i<${n};i++){movePlayer(${dx},${dz});updat
 const near=(a,b,msg)=>assert(Math.abs(a-b)<.035,msg+" "+a+" vs "+b);
 // Every marked tile edge must be open, and every other room boundary solid.
 const layouts=r("SKY_PLANS"),marked=r("SKY_DOORS.map(s=>[...s])");
-assert.deepStrictEqual(marked.map(a=>a.length),[15,12,15]);
+assert.deepStrictEqual(marked.map(a=>a.length),[18,16,19]);
+const walls=r("SKY_EXTRA_WALLS.map(s=>[...s])");
+assert.deepStrictEqual(walls,[[],[],["H:1:3","H:2:9","H:6:3","H:6:7"]]);
+for(const [f,add,remove] of [[0, ["H:2:1", "H:6:0", "H:6:7"], []], [1, ["V:4:0", "V:4:1", "V:5:6", "V:6:1", "H:6:10", "V:7:7"], ["V:5:0", "H:6:9"]], [2, ["H:6:0", "V:7:3", "V:7:6", "V:7:7"], []]]){
+ for(const edge of add)assert(marked[f].includes(edge),"missing new door "+edge);
+ for(const edge of remove)assert(!marked[f].includes(edge),"removed door still open "+edge);
+}
 let checked=0;
 for(let f=0;f<3;f++){
- const plan=layouts[f],allowed=new Set(marked[f]),seen=new Set();
+ const plan=layouts[f],allowed=new Set(marked[f]),solid=new Set(walls[f]),seen=new Set();
  for(let row=0;row<8;row++)for(let col=0;col<11;col++)for(const axis of ["V","H"]){
   const a=plan[row][col],b=axis==="V"?plan[row][col+1]:plan[row+1]?.[col];
-  if(!b||a===b||a==="E"||b==="E")continue;
-  const edge=axis+":"+row+":"+col,open=allowed.has(edge),x=-19.8+3.6*(col+(axis==="V"?1:.5)),z=-14.4+3.6*(row+(axis==="H"?1:.5)),y=f*3.6;
+  const edge=axis+":"+row+":"+col;
+  if(!b||a===b&&!solid.has(edge)||a==="E"||b==="E")continue;
+  const open=allowed.has(edge),x=-19.8+3.6*(col+(axis==="V"?1:.5)),z=-14.4+3.6*(row+(axis==="H"?1:.5)),y=f*3.6;
   assert.strictEqual(run(`playerCollision(${x},${z},${y}+EYE_HEIGHT,false)`),!open,`floor ${f+1} ${edge} ${a}/${b}`);
   if(open){
    seen.add(edge);
@@ -57,13 +64,14 @@ for(let f=0;f<3;f++){
   for(const [dr,dc,axis] of [[0,1,"V"],[0,-1,"V"],[1,0,"H"],[-1,0,"H"]]){
    const nr=row+dr,nc=col+dc,other=plan[nr]?.[nc],key=nr+":"+nc;
    if(!other||other==="E"||visited.has(key))continue;
-   if(plan[row][col]!==other&&!allowed.has(axis+":"+Math.min(row,nr)+":"+Math.min(col,nc)))continue;
+   const edge=axis+":"+Math.min(row,nr)+":"+Math.min(col,nc);
+   if(solid.has(edge)||plan[row][col]!==other&&!allowed.has(edge))continue;
    visited.add(key);queue.push([nr,nc]);
   }
  }
  assert.strictEqual(visited.size,87,`all rooms reachable floor ${f+1}`);
 }
-console.log("Verified 42 marked doorways and",checked-42,"solid unmarked room borders; every room is connected.");
+console.log("Verified 53 marked doorways and",checked-53,"solid unmarked room borders; every room is connected.");
 console.log("spawn",pos(),r("BOT_PADS.skyscraper"));
 for(const [x,y,z] of r("BOT_PADS.skyscraper")){const q=run(`!playerCollision(${x},${z},${y},false)&&Math.abs(supportHeight(${x},${z},${y}-EYE_HEIGHT+.02)-(${y}-EYE_HEIGHT))<.02`);assert(q,"bad spawn "+[x,y,z])}
 for(const [x,y,z] of r("POWER_PADS.skyscraper"))assert(run(`!playerCollision(${x},${z},${y}+EYE_HEIGHT,false)&&Math.abs(supportHeight(${x},${z},${y}+.02)-${y})<.02`),"bad pad "+[x,y,z]);

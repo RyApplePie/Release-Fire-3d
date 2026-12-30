@@ -243,3 +243,8 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - The 42 marked room openings across the supplied floor plans are now the only interior room doorways (15 / 12 / 15). Unmarked room boundaries are solid, including room-to-room boundaries except the marked connection on floor 1. Floor 2 room F remains removed as previously requested.
 - The elevator, staircase, breakable facade, gondola and drop holes remain unchanged. One executive lounge sofa shifted slightly to provide clear access through its new door.
 - Collision protocol 20; refresh all browsers. The automated map test checks every marked and unmarked room edge, approach clearance, room connectivity and existing elevator/stair traversal.
+
+## v0.44 — Skyscraper revised annotated plans
+- Floor 1: three new room doorways. Floor 2: six added doorways, two crossed-out doorways closed. Floor 3: four doorways added and four full-height corridor walls added at the dark green marks.
+- All 53 room doorways and four extra walls use real collision geometry. All room tiles remain connected; the staircase, lift, facade and gondola remain unchanged.
+- Multiplayer collision protocol 21; refresh browsers.
