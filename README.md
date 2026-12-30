@@ -278,3 +278,8 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Added freestanding 1.91 m acoustic partitions, storage cabinets and executive privacy screens in available room space, plus a full-height cupboard in the narrow executive waiting room.
 - Office workpods have 1.90 m solid dividers; selected lounge seats have 1.88 m privacy backs; filing cabinets reach 1.86 m. Original furnishings, materials and routes are retained.
 - Cover is solid to players, projectiles and ragdolls. Collision layout is deterministic. Multiplayer protocol 26 requires all players to refresh.
+
+## v0.51 — Skyscraper lighting and ambient occlusion
+- Neutral reception, cooler office lighting, warmer executive fixtures, muted stairwell lights, warm moving elevator, soft blue spill from windows.
+- The standalone HTML bakes a single 512×512 RGBA atlas once from the room plan, fixture positions, windows and static solid footprints. It approximates contact occlusion near walls and furniture without screen-space AO or shadow-map passes. Characters and viewmodel respond to local light; room fixtures are decorative only.
+- Short muzzle and explosion flashes brighten nearby surfaces using one bounded dynamic light. Dynamic light does not cast shadows; no changes to gameplay or collision. Protocol 26 remains compatible.

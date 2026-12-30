@@ -1,12 +1,12 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.50.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.51.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
  while(Date.now()<deadline){if(fn())return;await sleep(30)}
  throw Error("Timed out: "+description);
 }
-function client(name,map='yard'){
+function client(name,map='yard',script=code){
  const elements={};let draws=0;
  const gl=new Proxy({getShaderParameter:()=>true,getProgramParameter:()=>true,drawArrays:()=>draws++},{get:(o,k)=>k in o?o[k]:(typeof k==="string"&&k.toUpperCase()===k?0:(...args)=>({}))});
  function elem(id){
@@ -17,7 +17,7 @@ function client(name,map='yard'){
   document:{getElementById:elem,addEventListener(){},createElement(){return {style:{},remove(){}}}},window:{addEventListener(){}},
   matchMedia:()=>({matches:false}),requestAnimationFrame(){},innerWidth:1280,innerHeight:720,devicePixelRatio:1});
  const run=s=>vm.runInContext(s,ctx);
- run(code);run("selectMap("+JSON.stringify(map)+")");elem('netName').value=name;elem('netServer').value='http://127.0.0.1:18765';
+ run(script);run("selectMap("+JSON.stringify(map)+")");elem('netName').value=name;elem('netServer').value='http://127.0.0.1:18765';
  return {run,elem,draws:()=>draws,leave:()=>run("netDisconnect()")};
 }
 
@@ -94,3 +94,33 @@ const hits=json(`(()=>{const missing=[];let rays=0;for(const p of skyCoverPlaced
 })()`);
 assert.equal(hits.missing.length,0,"cover not solid "+JSON.stringify(hits.missing));
 console.log("Standing cover in",coverRooms.good.length,"rooms;",cover.length,"new assemblies;",hits.rays,"physical ray checks passed.");
+
+// Verify the precomputed atlas has useful light, shadows and window spill on each floor.
+let lighting=json(`(()=>{const result=[];
+ for(let f=0;f<3;f++){
+  const max=[0,0,0,0],min=[255,255,255,255];
+  for(let j=0;j<256;j++)for(let i=0;i<256;i++){
+   const k=skyLightIndex(f,i,j);
+   for(let a=0;a<4;a++){max[a]=Math.max(max[a],skyLightPixels[k+a]);min[a]=Math.min(min[a],skyLightPixels[k+a])}
+  }
+  const rooms=Object.keys(SKY_ROOM_PROGRAMS[f]).filter(r=>!skyLightFixtures.some(l=>l.f===f&&l.room===r));
+  result.push({max,min,rooms,fixtures:skyLightFixtures.filter(l=>l.f===f).length});
+ }
+ return result;
+})()`);
+for(const l of lighting){assert(l.fixtures>25);assert.equal(l.rooms.length,0,"rooms without lights");for(let i=0;i<4;i++)assert(l.max[i]-l.min[i]>90,"flat lighting channel "+i)}
+assert(run("skyLightPixels.length===512*512*4"));
+assert(run("skyViewLight([-10,5.25,-10])[2]>skyViewLight([-10,5.25,-10])[0]"),"office tint");
+assert(run("skyViewLight([-10,8.85,-10])[0]>skyViewLight([-10,8.85,-10])[2]"),"executive tint");
+assert(run("(()=>{const p=skyLightPixels;selectMap('yard');selectMap('skyscraper');return p===skyLightPixels})()"),"atlas uploaded once");
+run("render()");
+console.log("Baked lighting and AO coverage:",lighting);
+
+const oldFile=fs.existsSync("Release_Fire_3D_v0.50.html")?"Release_Fire_3D_v0.50.html":"../rf-v50/Release_Fire_3D_v0.50.html";
+const previous=client("Previous","skyscraper",fs.readFileSync(oldFile,"utf8").split('<script>\n')[1].split('\n</script>')[0]);
+for(const name of ["solids","roundSolids","walkZones","skyFurniturePlaced","skyCoverPlaced","skyPanes","skyDynamic"])assert.equal(previous.run("JSON.stringify("+name+")"),run("JSON.stringify("+name+")"),name+" geometry changed");
+for(const map of ["yard","city","crossfire","range"]){
+ previous.run("selectMap('"+map+"')");run("selectMap('"+map+"')");
+ for(const name of ["solids","roundSolids","walkZones","decor"])assert.equal(previous.run("JSON.stringify("+name+")"),run("JSON.stringify("+name+")"),map+" "+name+" changed");
+}
+console.log("Collision geometry exactly matches v0.50, and other maps' decor is unchanged.");
