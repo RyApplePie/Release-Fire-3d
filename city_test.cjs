@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.40.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.41.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -63,5 +63,21 @@ assert(run(`playerCollision(31.5,13*.9,1.65,false)&&!playerCollision(31.5,13*.9,
 const counts=JSON.parse(run(`JSON.stringify(cityShelters.map(([a,b,c,d])=>decor.filter(p=>p.col==="#edbd69"&&p.c[0]>=a-.2&&p.c[0]<=b+.2&&p.c[2]>=c-.2&&p.c[2]<=d+.2).length))`));
 console.log("Visible playable-building window counts:",counts);
 assert.deepStrictEqual(counts,[10,9,8,3,13],"each building retains approximately half its previous windows");
+
+// Verify each authored facade/room opening has a clear approach prism, including wall end caps.
+const plans=JSON.parse(run("JSON.stringify(cityInteriorPlans)"));
+assert.strictEqual(plans.length,9);
+for(const p of plans){
+ assert(p.walls.length>=2,"rooms on floor "+p.building+"/"+p.floor);
+ for(const o of p.openings)for(const w of p.walls){
+  const a=o.rect,b=w,over=a[0]<b[1]-.001&&a[1]>b[0]+.001&&a[2]<b[3]-.001&&a[3]>b[2]+.001;
+  assert(!over,"room wall intersects opening "+JSON.stringify({building:p.building,floor:p.floor,o,w}));
+ }
+ for(const o of p.openings)for(const f of p.furniture){
+  const a=o.rect,b=f;assert(!(a[0]<b[1]-.001&&a[1]>b[0]+.001&&a[2]<b[3]-.001&&a[3]>b[2]+.001),"furniture intersects opening");
+ }
+}
+console.log("Nine varied floor plans:",plans.reduce((n,p)=>n+p.walls.length,0),"wall segments,",plans.reduce((n,p)=>n+p.openings.length,0),"protected door/window approaches.");
+
 console.log("City traversal, entrances, windows, tunnel, skyline clearance, reduced basement, power pads, surfaces and AI routes passed.");
 

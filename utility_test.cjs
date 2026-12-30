@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.40.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.41.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -25,7 +25,7 @@ function client(name,map='yard'){
 
 const c=client("Utility validation","range"),r=c.run;
 r("play();current=SAWN;player.yaw=0;player.pitch=-1.2;player.y=4;player.vy=0;rocketDrift=V();fire()");
-assert(r("inventory[SAWN].ammo===1&&player.vy>8.5&&player.vy<ROCKET_SELF_UP&&rocketDrift[2]>0"));
+assert(r("inventory[SAWN].ammo===1&&player.vy>7.3&&player.vy<8.3&&rocketDrift[2]>0"));
 r("player.y=1.65;player.vy=0;rocketDrift=V();attackLock=false;cooldown=0;fire()");
 assert(r("inventory[SAWN].ammo===0&&player.vy===0&&len(rocketDrift)===0"));
 r("reload();for(const phase of [.12,.3,.5,.8,.97]){reloading=reloadTime*(1-phase);drawWeapon();drawThirdWeapon(localWeaponPose(),0)};finishReload()");
