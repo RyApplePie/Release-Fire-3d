@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.42.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.43.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -31,6 +31,39 @@ const set=(x,z,y)=>run(`player.x=${x};player.z=${z};player.y=${y}+EYE_HEIGHT;pla
 const pos=()=>r("[player.x,player.y-EYE_HEIGHT,player.z]");
 const step=(dx,dz,n)=>run(`for(let i=0;i<${n};i++){movePlayer(${dx},${dz});updateVertical(1/120,false)}`);
 const near=(a,b,msg)=>assert(Math.abs(a-b)<.035,msg+" "+a+" vs "+b);
+// Every marked tile edge must be open, and every other room boundary solid.
+const layouts=r("SKY_PLANS"),marked=r("SKY_DOORS.map(s=>[...s])");
+assert.deepStrictEqual(marked.map(a=>a.length),[15,12,15]);
+let checked=0;
+for(let f=0;f<3;f++){
+ const plan=layouts[f],allowed=new Set(marked[f]),seen=new Set();
+ for(let row=0;row<8;row++)for(let col=0;col<11;col++)for(const axis of ["V","H"]){
+  const a=plan[row][col],b=axis==="V"?plan[row][col+1]:plan[row+1]?.[col];
+  if(!b||a===b||a==="E"||b==="E")continue;
+  const edge=axis+":"+row+":"+col,open=allowed.has(edge),x=-19.8+3.6*(col+(axis==="V"?1:.5)),z=-14.4+3.6*(row+(axis==="H"?1:.5)),y=f*3.6;
+  assert.strictEqual(run(`playerCollision(${x},${z},${y}+EYE_HEIGHT,false)`),!open,`floor ${f+1} ${edge} ${a}/${b}`);
+  if(open){
+   seen.add(edge);
+   // Check clear passage just inside each side of the opening, not merely at the wall center.
+   for(const d of [-.45,.45])assert(run(`!playerCollision(${x+(axis==="V"?d:0)},${z+(axis==="H"?d:0)},${y}+EYE_HEIGHT,false)`),`blocked approach ${f} ${edge}`);
+  }
+  checked++;
+ }
+ assert.deepStrictEqual([...seen].sort(),[...allowed].sort(),"marked edge must be a true room boundary");
+ // Walk the logical room/corridor graph. Every non-shaft tile must remain reachable.
+ const visited=new Set(["3:1"]),queue=[[3,1]];
+ while(queue.length){
+  const [row,col]=queue.shift();
+  for(const [dr,dc,axis] of [[0,1,"V"],[0,-1,"V"],[1,0,"H"],[-1,0,"H"]]){
+   const nr=row+dr,nc=col+dc,other=plan[nr]?.[nc],key=nr+":"+nc;
+   if(!other||other==="E"||visited.has(key))continue;
+   if(plan[row][col]!==other&&!allowed.has(axis+":"+Math.min(row,nr)+":"+Math.min(col,nc)))continue;
+   visited.add(key);queue.push([nr,nc]);
+  }
+ }
+ assert.strictEqual(visited.size,87,`all rooms reachable floor ${f+1}`);
+}
+console.log("Verified 42 marked doorways and",checked-42,"solid unmarked room borders; every room is connected.");
 console.log("spawn",pos(),r("BOT_PADS.skyscraper"));
 for(const [x,y,z] of r("BOT_PADS.skyscraper")){const q=run(`!playerCollision(${x},${z},${y},false)&&Math.abs(supportHeight(${x},${z},${y}-EYE_HEIGHT+.02)-(${y}-EYE_HEIGHT))<.02`);assert(q,"bad spawn "+[x,y,z])}
 for(const [x,y,z] of r("POWER_PADS.skyscraper"))assert(run(`!playerCollision(${x},${z},${y}+EYE_HEIGHT,false)&&Math.abs(supportHeight(${x},${z},${y}+.02)-${y})<.02`),"bad pad "+[x,y,z]);

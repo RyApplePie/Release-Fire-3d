@@ -238,3 +238,8 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Press E (touch: USE) in the east elevator cabin to ride the 1→2→3→2→1 cycle; approach a landing panel to call the cabin. The cabin travels physically, carries riders, and has a traversable roof hatch. Rockets/grenades can breach external landing doors. Falls below the cabin and roof crushing are lethal; roof crush uses the existing dismemberment system.
 - Lift state, accepted attacks that break glass/doors, and environmental deaths are server-owned. Late joiners receive current state. Protocol 19; refresh all browsers. Existing client-predicted movement remains in place; bots use the stairs, not interactive lift or ladder.
 - Geometry and scripted traversal tests cover stairs, drop, ladder, roof hatch, elevator cycle, crush, lethal shaft, spawn/power pads and bot paths. Two-client tests cover door/window synchronization, elevator call/ride, late join, hazard death and respawn. Manual visual/device playtesting is still recommended.
+
+## v0.43 — Skyscraper doorway layout
+- The 42 marked room openings across the supplied floor plans are now the only interior room doorways (15 / 12 / 15). Unmarked room boundaries are solid, including room-to-room boundaries except the marked connection on floor 1. Floor 2 room F remains removed as previously requested.
+- The elevator, staircase, breakable facade, gondola and drop holes remain unchanged. One executive lounge sofa shifted slightly to provide clear access through its new door.
+- Collision protocol 20; refresh all browsers. The automated map test checks every marked and unmarked room edge, approach clearance, room connectivity and existing elevator/stair traversal.
