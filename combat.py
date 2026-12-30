@@ -7,7 +7,7 @@ import time
 REGIONS = ("head", "torso", "leftArm", "rightArm", "leftLeg", "rightLeg")
 SEG_REGION = (1,0,0,2,3,2,3,2,3,4,5,4,5,4,5)
 GUNS = {0:(14,1,32,.095),1:(7,10,75,.79),2:(12,1,28,.24),3:(9,1,25,.073),7:(55,1,88,1.25),8:(5,1,8,.125),11:(26,1,46,.48),15:(6.4,10,66,.54)}
-GUNS.update({18:(8,1,22,.067),19:(2.6,5,15,.11),20:(30,1,54,.42),22:(12,2,42,.18),23:(10,3,48,.46)})
+GUNS.update({18:(8,1,22,.067),19:(2.6,5,15,.11),20:(30,1,54,.42),22:(12,2,42,.18),23:(10,1,16,.16)})
 GUN_RANGES={15:25,18:45,19:5.8,20:75,22:50,23:60}
 SNIPER_CHARGE=3.0
 MINIGUN_RAMP=2.2
@@ -152,7 +152,7 @@ def resolve(room,p,d,now=None):
             if not any(distance(g["pos"],origin)<=2.7 for _,gs,_ in groups for g in gs):return None
             del pending_map[gid];damage=cap=92
         elif kind=="shock":
-            if weapon!=27 or not 1<=age<=5 or distance(origin,item["origin"])>15*(age+.4)+5:return None
+            if weapon!=27 or not 0<=age<=8.5 or distance(origin,item["origin"])>15*(age+.4)+5:return None
             del pending_map[gid];groups=valid_claims(room,p,d.get("claims"),origin,1,6.6,True);damage=cap=15
         elif kind=="saw":
             if weapon!=21 or not 0<=age<=6 or distance(origin,item["origin"])>34*(age+.4)+3 or len(item["seen"])>=8:return None
@@ -235,6 +235,12 @@ def resolve(room,p,d,now=None):
                 start=c["mini_start"] if c["mini_last"] is not None and now-c["mini_last"]<=.3 else now
                 ramp=min(1,max(0,(now-start)/MINIGUN_RAMP))
                 delay=1/(8+16*ramp)
+            if weapon==23:
+                step=d.get("starStep")
+                if type(step) is not int or step not in (1,2,3) or c.get("stars_used",0)>=60:return None
+                if step!=1 and (c.get("star_step",0)!=step-1 or now-c.get("star_last",0)>1):return None
+                if step==1 and c.get("star_step",0) in (1,2) and now-c.get("star_last",0)<.30:return None
+                if step==3:delay=.46
             if not permit(p,d,now,delay):return None
             if weapon==8:
                 c["mini_start"]=start;c["mini_last"]=now
@@ -246,8 +252,8 @@ def resolve(room,p,d,now=None):
             else:c["scope_start"]=None
             groups=valid_claims(room,p,d.get("claims"),origin,pellets,GUN_RANGES.get(weapon,80))
             if weapon==23:
-                if c.get("stars_used",0)>=20:return None
                 c["stars_used"]=c.get("stars_used",0)+1
+                c["star_step"]=step;c["star_last"]=now
         elif kind=="melee" and weapon in MELEE_SLOTS and move in MELEE_SLOTS[weapon]:
             damage,reach,delay=MELEE[move];cap={4:26,5:45,12:45,13:35,24:48,25:135}[weapon]
             if not permit(p,d,now,delay):return None
@@ -349,7 +355,7 @@ def resolve(room,p,d,now=None):
         results.append({"id":ts["id"],"body":public(t),"groups":gs,"guarded":guarded,"killed":killed,"close":close,"charged":charged_head,"gib":gib})
     if kind=="bolt" and not any(h.get("killed") and any(g["seg"]==2 for g in h["groups"]) for h in results):pin=None
     return {"type":"attack","kind":kind,"attacker":s["id"],"weapon":weapon,"move":move,"origin":origin,"dir":direction,
-            "gid":d.get("gid") if blast or special else None,"pin":pin,"charge":charge,"scopeStarted":scope_started,"scopeSeq":c["scope_seq"],"life":c["life"],"hits":results,"protected":protected,"score":public(p)}
+            "gid":d.get("gid") if blast or special else None,"impact":impact if kind=="oil" else None,"pin":pin,"charge":charge,"scopeStarted":scope_started,"scopeSeq":c["scope_seq"],"life":c["life"],"hits":results,"protected":protected,"score":public(p)}
 
 def tick_arsenal(room,now):
     events=[]

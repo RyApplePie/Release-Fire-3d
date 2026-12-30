@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.54.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.55.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -38,5 +38,19 @@ for(let i=0;i<180;i++){a.run("updateSpecial(1/120);updateArsenal(1/120)");b.run(
 await until(()=>b.run("arsenalZones.some(z=>z.id===FLAME)"),"remote oil zone");
 await until(()=>b.run("player.body.hp<100&&pvpInfo(net.id).burnUntil>0&&pvpInfo(net.id).slowUntil>0"),"server oil burn and slow");
 assert(b.run("player.body.hp<100&&pvpInfo(net.id).burnUntil>0&&pvpInfo(net.id).slowUntil>0"),"server-owned oil slow and burn");
-console.log("Oil launch, puddle, slow, burning replicated through live websocket.");
+// Test three separate network events, with a pause between each individual throw.
+await sleep(750);a.run("current=STARS;cooldown=0;swapping=0;attackLock=false;player.pitch=.70;fire()");
+await until(()=>b.run("starTrails.length===1"),"first remote star");
+assert(a.run("inventory[STARS].stock===59"));
+await sleep(170);a.run("updateArsenal(.16)");
+await until(()=>b.run("starTrails.length===2"),"second remote star");
+await sleep(170);a.run("updateArsenal(.16)");
+await until(()=>b.run("starTrails.length===3"),"third remote star");
+assert(a.run("inventory[STARS].stock===57"));
+await sleep(550);a.run("current=SHOCK;cooldown=0;swapping=0;attackLock=false;player.pitch=-1.35;fire()");
+await until(()=>b.run("specialProjectiles.some(x=>x.id===SHOCK)"),"remote shock grenade");
+for(let i=0;i<45;i++){a.run("updateSpecial(1/120)");await sleep(9)}
+await until(()=>b.run("blasts.some(v=>v.shock)"),"confirmed impact shock");
+assert(a.run("!specialProjectiles.some(x=>x.id===SHOCK)"));
+console.log("Oil, staggered star burst, and immediate shock impact replicated through live websocket.");
 }finally{for(const c of clients)c.leave()}})().catch(e=>{console.error(e);process.exitCode=1});

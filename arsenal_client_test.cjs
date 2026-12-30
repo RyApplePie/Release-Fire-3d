@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.54.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.55.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -28,13 +28,16 @@ function client(name,map='yard'){
 
 const c=client("Arsenal","range"),run=c.run;
 run("play();selectMap('range');menu=false;current=STARS;swapping=cooldown=0;attackLock=false;fire()");
-assert(run("inventory[STARS].stock===57&&inventory[STARS].ammo===0&&starTrails.length===3"));
+assert(run("inventory[STARS].stock===59&&inventory[STARS].ammo===0&&starTrails.length===1"));
+run("updateArsenal(.08)");assert(run("inventory[STARS].stock===59"));
+run("updateArsenal(.08)");assert(run("inventory[STARS].stock===58"));
+run("updateArsenal(.16)");assert(run("inventory[STARS].stock===57&&starBurst===null"));
 run("reload()");assert(run("reloading===0"));
 run("current=DUAL;cooldown=0;attackLock=false;fire()");assert(run("inventory[DUAL].ammo===22"));
 run("current=FLAME;cooldown=0;attackLock=false;fire()");assert(run("inventory[FLAME].ammo===99&&flamePuffs.length>0"));
 run("cooldown=0;launchOil()");assert(run("inventory[FLAME].ammo===81&&specialProjectiles.some(x=>x.id===FLAME)"));
 run("const t=targets[0];const p=t.nodes[0].slice();resolveArsenalProjectile({id:FLAME,v:V(0,0,-10),gid:101,owner:'local'},{pos:p,normal:V(0,1,0),target:t,seg:0})");
-assert(run("arenaSlow(t)<1&&arenaBurn(t)&&arsenalZones.some(z=>z.id===FLAME)&&t.body.hp<100"));
+assert(run("arenaSlow(t)<1&&arenaBurn(t)&&arsenalZones.some(z=>z.id===FLAME)&&t.body.hp<100&&oilSplashes.length===23&&oilSplashes.every(f=>len(sub(f.p,p))<.001)"));
 run("current=SAW;cooldown=0;attackLock=false;fire()");assert(run("specialProjectiles.some(x=>x.id===SAW)&&inventory[SAW].ammo===3"));
 run("const oldTrace=projectileTrace;const a={id:SAW,v:V(8,0,0),p:V(0,2,0),life:2,age:.1,seen:new Set(),bounces:0,remote:false}; projectil eTrace=()=>({pos:V(.1,2,0),normal:V(-1,0,0)});stepArsenalProjectile(a,.03);projectileTrace=oldTrace".replace("projectil eTrace","projectileTrace"));
 assert(run("a.v[0]<0&&a.bounces===1&&a.life>0"));
@@ -47,4 +50,10 @@ run("cancelMelee();action=0;current=0;player.body.hp=25;player.hp=25;const q=V(p
 assert(run("player.body.hp<=0&&pvp.corpses.some(x=>x.gibbed)"));
 run("restart();menu=false;rocketDrift=V();player.vy=0;shockPush(V(player.x,player.y-.8,player.z-.5),false)");
 assert(run("len(rocketDrift)>10&&player.vy>5&&arenaAir(player)"));
+run("restart();menu=false;const savedTrace=projectileTrace;let shockActorCheck=false;projectileTrace=(p,q,actors)=>{shockActorCheck=actors;return {pos:p,normal:V(0,1,0)}};const shock={id:SHOCK,p:V(3,1,3),v:V(0,-1,0),life:7,age:.02,remote:false,gid:991,owner:'local'};stepArsenalProjectile(shock,.02);projectileTrace=savedTrace");
+assert(run("shockActorCheck&&shock.life===0"));
+run("const idleHammer=hammerTrack(null,0,.76),chargedHammer=hammerTrack('crush',.65,.76),slamHammer=hammerTrack('crush',.76,.76)");
+assert(run("batAxis(idleHammer)[1]>.999&&chargedHammer[1]>idleHammer[1]+.4&&slamHammer[1]<chargedHammer[1]&&[idleHammer,chargedHammer,slamHammer].every(x=>x[4]===0&&x[5]===0)"));
+run("const savedDisc=drawDisc;let sawAxis;drawDisc=(p,d)=>{sawAxis=d};drawArsenalProjectile({id:SAW,p:V(),v:V(9,2,1),age:.1});drawDisc=savedDisc");
+assert(run("sawAxis[0]===0&&sawAxis[1]===1&&sawAxis[2]===0"));
 console.log("New weapon fire, reserve-only burst, oil direct status, saw ricochet, lunge cooldown, crush wind-up, self-trigger mine gib, shock launch passed.");

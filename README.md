@@ -302,3 +302,9 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Brass knuckles use jab / uppercut / block / lunge (V, 2.4 s cooldown); sledgehammer uses swing / crush / block / shove (V). Crush slows the attacker during wind-up and destroys characters on a lethal hit; shove temporarily slows the target.
 - Proximity mine lands and arms after 0.75 s, lasts 35 s, triggers on any nearby player including its owner. Shockwave grenade uses a timed/impact blast with minimal self-damage, strong directional launch and reduced enemy air control for 1.8 s.
 - Oil puddles last 7 s, slow and burn actors; direct contacts apply a lingering burn and slow. Server validates new weapon attacks, projectile tokens and periodic burning, with late-join snapshots for persistent oil and mines. Like existing projectiles, authoritative damage relies on client-reported intersections rather than full server-side world collision. Bots use horizontal knockback rather than full airborne control. Protocol 28.
+
+## v0.55 — Arsenal refinements
+- Flying sawblade discs spin horizontally. Oil projectile contacts throw a bounded burst of hot oil droplets at the actual impact point before leaving a burning puddle; contacts replicate online.
+- Open-frame marksman optic preserves the aiming sightline. Ninja stars sit in the player's grip and fire three separate rounds 160 ms apart, consuming one reserve unit per round.
+- Sledgehammer rests upright, both grips are attached to camera-side arm IK, and crush raises the hammer vertically before a straight downward slam. Third-person poses use the same track.
+- Shockwave grenades burst on the first solid surface or actor hit rather than bouncing or detonating on a timer. Protocol 29.
