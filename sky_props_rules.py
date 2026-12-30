@@ -44,7 +44,7 @@ def hit(states,p,damage,d,now,force=0):
 def attack(room,d,result,now):
     if "sky" not in room:return False
     states=room["sky"].setdefault("props",{});kind=result["kind"];origin=result["origin"];changed=False
-    if kind in ("rocket","explode"):
+    if kind in ("rocket","explode","mineBlast"):
         for p in PROPS.values():
             q=pose(p,states,now)[0] if p["type"]=="chair" else p["c"]
             dist=math.dist(q,origin)
@@ -57,7 +57,7 @@ def attack(room,d,result,now):
             damage,reach,_=combat.MELEE[move];left=1
         else:
             if weap not in combat.GUNS:return False
-            damage,pellets,_,_=combat.GUNS[weap];left=pellets*2;reach=25 if weap==15 else 80
+            damage,pellets,_,_=combat.GUNS[weap];left=pellets*2;reach=combat.GUN_RANGES.get(weap,80)
         objects=d.get("objects",[])
         if not isinstance(objects,list):return False
         direction=result["dir"]

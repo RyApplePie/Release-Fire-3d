@@ -49,7 +49,7 @@ def interact(room,p,d,now):
 def attack(room,d,result,now=0):
     if "sky" not in room:return None
     s=room["sky"];before=(len(s["doors"]),len(s["windows"]));origin=result["origin"];kind=result["kind"]
-    if kind in ("rocket","explode"):
+    if kind in ("rocket","explode","mineBlast"):
         for f in range(3):
             if f not in s["doors"] and math.dist(origin,(16.2,f*H+1.17,-1.8))<3.4:s["doors"].append(f)
         for key,pos in PANES.items():

@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
-const html=fs.readFileSync('Release_Fire_3D_v0.53.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
+const html=fs.readFileSync('Release_Fire_3D_v0.54.html','utf8'),code=html.split('<script>\n')[1].split('\n</script>')[0];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,description){
  let deadline=Date.now()+7500;
@@ -27,7 +27,7 @@ function client(name,map='yard'){
 
 
 const c=client('Arsenal'),run=c.run;
-const categories=[[[0,8],[1],[7],[9,10]],[[2,3],[11,15]],[[4,13],[12,5]],[[6,14],[16,17]]];
+const categories=[[[0,8,18],[1,19],[7,20],[9,10,21]],[[2,3,22,23],[11,15]],[[4,13,24],[12,5,25]],[[6,14,26],[16,17,27]]];
 assert.deepStrictEqual(JSON.parse(run('JSON.stringify(loadoutCategories.map(s=>s.map(c=>c[1])))')),categories);
 for(let slot=0;slot<4;slot++){
  c.elem('loadoutTab'+slot).onclick();
@@ -43,11 +43,11 @@ for(let slot=0;slot<4;slot++){
 run('inventory.forEach(i=>i.ammo=0);action=.35;guard=.8;reloading=.4;flash=.06;flipTime=.7;vmAnim.rotor=2;transferState(player).weapon[BAT]=.95');
 const state='JSON.stringify([current,inventory,action,guard,reloading,flash,flipTime,vmAnim.rotor,wp,wa,wr,wroll,ws])';
 const prev=run(state);
-assert(run('weapons.every((w,id)=>{let p=captureLoadoutModel(id);return p.length>0 && p.every(q=>q.c.concat(q.s).every(Number.isFinite)) && (id===4||p.every(q=>![hand,sleeve,"#c5a07e"].includes(q.col)))})'));
+assert(run('weapons.every((w,id)=>{let p=captureLoadoutModel(id);return p.length>0 && p.every(q=>q.c.concat(q.s).every(Number.isFinite)) && ((id===4||id===24)||p.every(q=>![hand,sleeve,"#c5a07e"].includes(q.col)))})'));
 assert.equal(run(state),prev);
 assert(run('captureLoadoutModel(BAT).every(p=>!String(p.mesh).startsWith("batStain"))'));
 assert(run('captureLoadoutModel(CROSSBOW).some(p=>p.col==="#b39a6f")'));
-assert.equal(c.elem('weaponPreviewTitle').textContent,'MUSTARD GAS');
+assert.equal(c.elem('weaponPreviewTitle').textContent,'SHOCKWAVE GRENADE');
 assert.equal(c.elem('weaponPreviewCategory').textContent,'UTILITY');
 assert(run('loadout.every((id,slot)=>weapons[id].slot===slot)'));
-console.log('18 actual clean 3D models, correct categories, independent equipped slots, tab selection, and unchanged inventory/combat state passed.');
+console.log('28 actual clean 3D models, correct categories, independent equipped slots, tab selection, and unchanged inventory/combat state passed.');

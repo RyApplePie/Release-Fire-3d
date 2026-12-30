@@ -295,3 +295,10 @@ Alt-tab or browser focus loss clears held controls without opening the menu. Esc
 - Large responsive arsenal alongside the existing map and multiplayer controls. Four tabs, category-organized weapon choices, equipped selection indicators and a 3D inspection display.
 - All 18 selectable weapons use the original game geometry in a separate, on-demand WebGL viewport; drag or use arrows to orbit, and reset the view. Models are clean and ammo-independent. No preview drawing during gameplay.
 - Existing loadout persistence, combat, ammunition and protocol 27 are unchanged.
+
+## v0.54 — Arsenal expansion
+- Primary: compact high-rate SMG, short flame cone and alternate burning-oil projectile, semi-auto marksman rifle, ricocheting piercing sawblade launcher.
+- Secondary: paired pistols discharge two rounds per shot; precision ninja-star burst consumes three units directly from reserve (no reload). Stars use fast ray intersections with travelling star visuals.
+- Brass knuckles use jab / uppercut / block / lunge (V, 2.4 s cooldown); sledgehammer uses swing / crush / block / shove (V). Crush slows the attacker during wind-up and destroys characters on a lethal hit; shove temporarily slows the target.
+- Proximity mine lands and arms after 0.75 s, lasts 35 s, triggers on any nearby player including its owner. Shockwave grenade uses a timed/impact blast with minimal self-damage, strong directional launch and reduced enemy air control for 1.8 s.
+- Oil puddles last 7 s, slow and burn actors; direct contacts apply a lingering burn and slow. Server validates new weapon attacks, projectile tokens and periodic burning, with late-join snapshots for persistent oil and mines. Like existing projectiles, authoritative damage relies on client-reported intersections rather than full server-side world collision. Bots use horizontal knockback rather than full airborne control. Protocol 28.
